@@ -4,6 +4,7 @@ import com.authplatform.dto.AuthResponse;
 import com.authplatform.dto.LoginRequest;
 import com.authplatform.dto.MeResponse;
 import com.authplatform.dto.SignupRequest;
+import com.authplatform.exception.RefreshTokenReuseException;
 import com.authplatform.model.RefreshToken;
 import com.authplatform.model.User;
 import com.authplatform.repository.UserRepository;
@@ -68,7 +69,8 @@ public class AuthService {
         return new AuthResponse(accessToken, refreshToken);
     }
 
-    @Transactional
+    // Outer transaction of validateAndRotate: without the same rule here the family revocation rolls back.
+    @Transactional(noRollbackFor = RefreshTokenReuseException.class)
     public AuthResponse refresh(String rawRefreshToken) {
         RefreshToken old = refreshTokenService.validateAndRotate(rawRefreshToken);
 

@@ -45,9 +45,9 @@ treated as a theft signal. `RefreshTokenService.validateAndRotate` calls
 for that user, then rejects the request with 401. Both the attacker's copy and the legitimate
 client are forced to re-authenticate.
 
-The family revocation runs in a separate `@Transactional(REQUIRES_NEW)` transaction (in a dedicated
-bean, so the Spring proxy applies) so it is **committed even though the triggering request aborts
-with 401 and its own transaction rolls back**. This is verified end-to-end by
+The family revocation runs in the refresh request's own transaction. The reuse case throws
+`RefreshTokenReuseException`, which both `@Transactional` methods list in `noRollbackFor`, so the
+revocation is **committed even though the request ends in 401**. This is verified end-to-end by
 `AuthControllerIntegrationTest.refresh_reuseOfRotatedToken_revokesEntireTokenFamily`.
 
 Trade-off: an attacker holding only an *old, already-rotated* token can force-revoke the victim's
@@ -74,9 +74,10 @@ the *sequential* retry-after-commit case: two *concurrent* refreshes of the same
 enter the reuse branch — the optimistic-lock loser fails at commit (→409) without revoking the
 family (see "Concurrency guard").
 
-**Operational note:** `revokeFamily`'s `REQUIRES_NEW` briefly holds two connections from the pool
-(the suspended outer transaction plus the new one). Fine at HikariCP's default pool size (10); would
-self-deadlock only at a pathologically small pool (size 1).
+**One connection per request:** `revokeFamily` used to run in `REQUIRES_NEW`, which held two pooled
+connections at once. Enough parallel replays each held one while waiting for a second, and the pool
+(5 in `prod`) stalled until the timeout. `RefreshTokenReusePoolTest` runs reuse detection on a pool of
+one to keep it that way.
 
 ### Revocation model
 

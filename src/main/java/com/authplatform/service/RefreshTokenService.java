@@ -1,5 +1,6 @@
 package com.authplatform.service;
 
+import com.authplatform.exception.RefreshTokenReuseException;
 import com.authplatform.model.RefreshToken;
 import com.authplatform.repository.RefreshTokenRepository;
 import org.slf4j.Logger;
@@ -44,7 +45,7 @@ public class RefreshTokenService {
         return rawToken;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = RefreshTokenReuseException.class)
     public RefreshToken validateAndRotate(String rawToken) {
         String tokenHash = sha256(rawToken);
         RefreshToken existing = repository.findByToken(tokenHash)
@@ -59,10 +60,10 @@ public class RefreshTokenService {
         }
         if (existing.isRevoked()) {
             // A revoked token was replayed (already rotated away or logged out). Treat as theft:
-            // revoke the user's entire active token family, then reject. The revocation is
-            // committed in a separate transaction so it survives this request's 401 rollback.
+            // revoke the user's entire active token family, then reject. noRollbackFor
+            // commits the revocation although this request ends in 401.
             reuseHandler.revokeFamily(existing.getUserId());
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+            throw new RefreshTokenReuseException();
         }
         if (existing.isExpired()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
