@@ -363,7 +363,7 @@ Content-Type: application/json
 
 The `Retry-After` header value is the number of seconds until the rate limit window resets. Clients should respect it before retrying.
 
-**Keying:** Requests are keyed by `remoteAddr` (the direct TCP client IP). If the service runs behind a trusted reverse proxy, configure `server.forward-headers-strategy=framework` so the real client IP is extracted from `X-Forwarded-For`.
+**Keying:** Requests are keyed by `remoteAddr` (the direct TCP client IP). Behind a reverse proxy that address is the proxy's, so all clients share one bucket. **Do not set `server.forward-headers-strategy=framework` to work around this:** it takes the client address from `X-Forwarded-For` without checking who sent the header, so anyone who sends a different value per request bypasses the limit. Leave the property unset; trusted-proxy handling is not supported yet ([#32](https://github.com/tirth6851/auth-service-java/issues/32)).
 
 **Configuration** (overridable via environment):
 - `app.ratelimit.login.capacity` — max attempts per window (default: `10`)
