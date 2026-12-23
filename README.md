@@ -30,7 +30,8 @@ detection, and per-IP rate limiting. It ships with an optional Next.js web porta
   in the `prod` profile.
 - **Refresh tokens:** random UUID, stored only as a SHA-256 hash, 7-day TTL, rotated on every use.
   Presenting an already-rotated or revoked token revokes all of that user's active refresh tokens
-  (reuse detection), and concurrent rotation is guarded by optimistic locking.
+  (reuse detection), and concurrent rotation is guarded by optimistic locking. For 10 seconds after a
+  rotation a replay gets `409` and no tokens instead, so parallel requests don't end the session.
 - **Rate limiting:** `POST /auth/login` and `POST /auth/signup` each allow 10 attempts per 10 minutes per
   IP, in separate buckets; over the limit returns `429` with a `Retry-After` header.
 - **Login does not reveal whether an email exists:** unknown email and wrong password return the same
@@ -123,6 +124,7 @@ Secrets and environment-specific values come from environment variables. Default
 | `HIKARI_MAX_LIFETIME_MS` | `1500000` (`prod` only) | Maximum pooled connection lifetime (milliseconds). |
 | `app.jwt.expiration-ms` | `3600000` (1 h); `900000` (15 min) in `prod` | Access token lifetime. |
 | `app.refresh-token.ttl-ms` | `604800000` (7 days) | Refresh token lifetime. |
+| `app.refresh-token.reuse-grace-ms` | `10000` (10 s) | How long a just-rotated refresh token gets `409` instead of triggering reuse detection. `0` disables the window. |
 | `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | Comma-separated explicit origins. |
 | `app.ratelimit.login.capacity` / `.refill-period-seconds` | `10` / `600` | Login attempts per IP per window. |
 | `app.ratelimit.signup.capacity` / `.refill-period-seconds` | `10` / `600` | Signup attempts per IP per window. |

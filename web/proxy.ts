@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/session-cookie-name";
 import { SESSION_COOKIE_MAX_AGE_SECONDS, sealSession, unsealSession } from "@/lib/session";
-import { refresh as refreshBackend } from "@/lib/auth-api";
+import { AuthApiError, refresh as refreshBackend } from "@/lib/auth-api";
 import { decodeAccessToken } from "@/lib/jwt";
 
 // Refresh when the access token is within this many ms of expiry (or already past it).
@@ -63,10 +63,18 @@ export async function proxy(request: NextRequest) {
       path: "/",
     });
     return response;
-  } catch {
-    // Expired/revoked refresh token (or reuse-detected family revocation) — same handling either
-    // way: destroy the cookie and send the user back through login.
-    return redirectToLogin(request, true);
+  } catch (err) {
+    // 401 is the backend's only verdict that this session is over (expired, revoked, reuse detected).
+    if (err instanceof AuthApiError && err.status === 401) {
+      return redirectToLogin(request, true);
+    }
+    // 409: another request with the same cookie (second tab, link prefetch, other portal instance)
+    // has just rotated the token and its response carries the new cookie. Anything else is an outage,
+    // which must not log anyone out. Either way leave the cookie alone; the next request retries.
+    if (!(err instanceof AuthApiError && err.status === 409)) {
+      console.error("Session refresh failed; keeping the current session", err);
+    }
+    return NextResponse.next();
   }
 }
 

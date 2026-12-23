@@ -5,7 +5,7 @@ Planned 2026-07-08. Not yet implemented. Target: a new `web/` Next.js project (A
 
 Backend facts this plan depends on (verified against source this session):
 - `POST /auth/signup`, `POST /auth/login` → `200 {token, tokenType:"Bearer", refreshToken}`
-- `POST /auth/refresh` → `200` new pair; reuse/expired/revoked → `401` (family revoked on reuse)
+- `POST /auth/refresh` → `200` new pair; reuse/expired/revoked → `401` (family revoked on reuse); rotated in the last 10 s → `409`
 - `POST /auth/logout` (body `{refreshToken}`) → `204`, idempotent
 - `GET /actuator/health` → `200 {status:"UP"}`
 - JWT HS256, `sub`=userId, `email` claim; access TTL 15min prod / 1h dev; refresh 7d
@@ -65,7 +65,7 @@ web/
 ## D. Data flow
 - **Signup:** form (zod: valid email, password ≥ backend min) → `/api/auth/signup` → backend `/auth/signup` → decode `sub`/`email` from returned access token → `iron-session` save → redirect `/account`. Map 409→"email already registered", 400→field errors.
 - **Login:** → backend `/auth/login` → save session → redirect `/account` (or `?next`). Map 401→generic "invalid email or password".
-- **Silent refresh:** `getValidSession()` — if `accessTokenExpiresAt` within ~60s/passed, call backend `/auth/refresh` with the stored refresh token; on 200 rotate + re-save cookie; on 401 destroy cookie → treat as logged out. BFF is the single refresh holder → no multi-tab race.
+- **Silent refresh:** `getValidSession()` — if `accessTokenExpiresAt` within ~60s/passed, call backend `/auth/refresh` with the stored refresh token; on 200 rotate + re-save cookie; on 401 destroy cookie → treat as logged out. On 409 (a parallel request already rotated the token) keep the cookie and serve the page: tabs and prefetches share one cookie, so they do race. On 429, 5xx or a network failure also keep the cookie: only a 401 ends the session. The page then renders from the cookie with an expired access token, so any future portal page that calls the backend must handle that.
 - **Logout:** read session → backend `/auth/logout {refreshToken}` → destroy cookie → redirect `/login`. (Note: the current access JWT stays valid until ≤15-min expiry; there is no protected backend endpoint it can reach anyway.)
 - **Account identity:** M1 decodes the access-token payload (base64 middle segment, decode-only — the token is server-held and came directly from the trusted service) to render email+userId. No signature verification in the BFF.
 
@@ -73,7 +73,7 @@ web/
 - **Invalid credentials:** backend 401 → generic inline error, no email-vs-password distinction (match enumeration-safe backend).
 - **Expired access token:** silent refresh; transparent.
 - **Expired/revoked refresh token:** `/auth/refresh` 401 → destroy cookie → redirect `/login` with "session expired" notice.
-- **Reuse-detection logout:** same handling as revoked (family already revoked server-side); destroy + re-login. Rare because the BFF is the sole refresh holder.
+- **Reuse-detection logout:** same handling as revoked (family already revoked server-side); destroy + re-login.
 - **Direct nav to protected route while logged out:** middleware → 307 `/login?next=<path>`; after login redirect to `next` **only if it's a local path** (open-redirect guard).
 
 ## F. First 10 coding tasks

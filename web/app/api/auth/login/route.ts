@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ ok: false, error: err.error }, { status: err.status, headers });
     }
+    console.error("Login failed", err);
     return NextResponse.json({ ok: false, error: "Login failed" }, { status: 502 });
   }
 }

@@ -1,13 +1,22 @@
 # Session Handoff
 
-**Last updated**: 2026-11-24 (four outside-contributor PRs merged in one day from `Contributerr27`: #42, #43, #45, #46; closes starter issues #26, #28, #29, #31)
-**Branch**: `main` at `a20dd66` (PR #45 merge), in sync with `origin/main`. `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
-**Tests**: **73 backend tests pass** (`mvn test`, verified on the PR #42 commit; no Java code changed since) plus **21 new web tests** (`cd web && npm test`, Vitest 4, run locally on PR #46: 21 pass, lint clean, build ok, `npm audit` 0). The 3 Docker-gated Postgres tests run in CI on every PR. CI now has a `Test` step in the `Web Build` job. The web portal still has no end-to-end tests.
+**Last updated**: 2026-12-23 (demo blockers fixed on a local branch, not pushed)
+**Branch**: `fix/demo-blockers`, cut from `main`, local only. `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
+**Tests**: **78 backend tests** (`mvn clean verify`) and **31 web tests** (`cd web && npm test`) pass locally; web lint and build clean. The 3 Docker-gated Postgres tests were not run locally; CI runs them on every PR. The web portal still has no end-to-end tests.
 **Current goal**: turn the project into a healthy open-source project (`docs/OPEN_SOURCE_LAUNCH.md`). Repo files, GitHub settings, branch protection, starter issues, CI, the Spring Boot upgrade, and four outside-contributor PRs are done. Remaining: PR #14, the Best Practices badge, the niche comparison, and the launch itself.
 
 ---
 
-## Session 2026-11-24 (new contributor, authoritative)
+## Session 2026-12-23 (demo blockers, authoritative; branch `fix/demo-blockers`, local, not pushed)
+
+- **Fixed:** parallel portal refreshes logging users out (10 s grace window, 409, `V4`, see ADR-005); a backend outage clearing the portal session; reuse detection stalling the DB pool; `render.yaml` giving the portal an unreachable `AUTH_API_URL`; `API_CONTRACT.md` recommending `forward-headers-strategy=framework`, which lets a forged header bypass the rate limits.
+- **Tests:** `mvn clean verify` 78 pass, web 31 pass, lint and build clean (JBR 21, no Docker). **Not run:** the Postgres integration tests, so `V4` has not touched a real PostgreSQL yet; CI does that on the PR. Render is still not provisioned.
+- **Known limit:** the portal forwards no client IP, so all portal users share one login/signup bucket (#32).
+- **Next:** review and open the PR, wait for the Postgres job, then deploy.
+
+---
+
+## Session 2026-11-24 (new contributor)
 
 - **Contributor `Contributerr27`** (first outside contributor to land a PR) took starter issue #26 and then #29. **PR #42** (`signup_storesBcryptHash_notPlaintext`, test only) merged as `be7446a` after I ran the full suite on the PR commit (73 pass) and all 7 required checks passed. **PR #43** (D-009 marked superseded by the `AuthenticatedUser` principal; `PROJECT_CONTEXT.md` and `spec.md` corrected) merged as `14cdae9`; I checked its claims against `JwtAuthenticationFilter` (line 43) and `AuthController` (line 128), and all 7 checks passed. Both PRs carried DCO sign-offs and AI disclosures. This was the first real exercise of the DCO check on an outside contributor, and first-time contributors' workflows needed a manual "Approve and run".
 - **Maintainer actions taken:** thank-you comment on PR #42 and on issue #29, assigned #29 to the contributor, suggested a topic branch (they used one for #43).

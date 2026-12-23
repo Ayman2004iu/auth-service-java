@@ -17,10 +17,10 @@ import java.time.Instant;
  * user's entire active token family so the attacker's copy — and the legitimate user's — are
  * both invalidated, forcing a fresh login.
  *
- * <p>The revocation runs in its own {@code REQUIRES_NEW} transaction so it is committed even
- * though the triggering request is aborted with 401 (which rolls back the request transaction).
- * This must live in a separate bean: a self-invocation would bypass the Spring proxy and the
- * new transaction would never start.
+ * <p>The revocation joins the caller's transaction, which commits it despite the 401 because of
+ * {@code noRollbackFor = RefreshTokenReuseException.class}. It must not open its own
+ * ({@code REQUIRES_NEW}): that takes a second pooled connection while the request holds the first,
+ * and enough parallel replays then block the whole pool.
  */
 @Service
 public class RefreshTokenReuseHandler {
@@ -33,7 +33,7 @@ public class RefreshTokenReuseHandler {
         this.repository = repository;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.MANDATORY)
     public void revokeFamily(Long userId) {
         int revoked = repository.revokeAllActiveByUserId(userId, Instant.now());
         log.warn("Refresh-token reuse detected for userId={}; revoked {} active token(s)", userId, revoked);

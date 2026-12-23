@@ -180,7 +180,18 @@ class PostgresFlywayIntegrationTest {
         assertThat(me.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(me.getBody()).contains("pg-refresh-test@example.com");
 
-        // Reuse detection: replaying the already-rotated token is rejected...
+        // Inside the grace window (rotated_at, V4) a replay is refused without killing the session...
+        ResponseEntity<String> withinGrace = restTemplate.postForEntity(
+                "http://localhost:" + port + "/auth/refresh", refreshRequest(firstRefresh), String.class);
+        assertThat(withinGrace.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE refresh_tokens SET rotated_at = rotated_at - INTERVAL '1 minute' "
+                    + "WHERE rotated_at IS NOT NULL");
+        }
+
+        // Reuse detection: once it is over, replaying the already-rotated token is rejected...
         ResponseEntity<String> replay = restTemplate.postForEntity(
                 "http://localhost:" + port + "/auth/refresh", refreshRequest(firstRefresh), String.class);
         assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);

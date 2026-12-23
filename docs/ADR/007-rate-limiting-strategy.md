@@ -48,7 +48,7 @@ Registered via `WebMvcConfigurer.addInterceptors()` scoped to `/auth/login` only
 
 `X-Forwarded-For` is an arbitrary HTTP header that any client can forge. Keying on it would allow an attacker to bypass the limiter by sending a different XFF value per request, effectively giving themselves unlimited buckets.
 
-**Trade-off accepted:** Users behind a shared NAT egress IP (corporate offices, mobile carriers) share a bucket. With a limit of 10 per 10 minutes, this is unlikely to affect legitimate users in practice. If needed, a proper proxy-aware strategy (`server.forward-headers-strategy=framework`) can be added as a separate change.
+**Trade-off accepted:** Users behind a shared NAT egress IP (corporate offices, mobile carriers) share a bucket. With a limit of 10 per 10 minutes, this is unlikely to affect legitimate users in practice. If needed, a proper proxy-aware strategy can be added as a separate change (issue #32). It must not be `server.forward-headers-strategy=framework`, which accepts a forged `X-Forwarded-For` from any client.
 
 ### Refill strategy: `Refill.intervally`
 

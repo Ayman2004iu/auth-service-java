@@ -124,12 +124,15 @@ Exchange a valid refresh token for a new token pair (rotates the refresh token).
 
 The submitted refresh token is immediately revoked; the response contains a new pair. Do not reuse the old refresh token.
 
+A replay of a token that was rotated in the last 10 seconds (`app.refresh-token.reuse-grace-ms`) returns 409 and no tokens: a parallel request already refreshed the session, so use the pair it received. A later replay returns 401 and revokes all of the user's refresh tokens (reuse detection).
+
 **Errors:**
 
 | Status | Message | Cause |
 |--------|---------|-------|
 | 400 | Validation failed | Missing refreshToken field |
 | 401 | Invalid credentials | Token not found, already revoked, or expired |
+| 409 | Refresh already in progress | Token was rotated moments ago by a parallel request; the session is still active |
 | 500 | An unexpected error occurred | Server error |
 
 **Example:**
@@ -286,7 +289,7 @@ An opaque UUID v4. Stored as a SHA-256 hash in the database. TTL: 7 days (`app.r
 
 - Rotate on every `/auth/refresh` call — always use the latest token
 - Revoked on `/auth/logout`
-- Revoked tokens cannot be used again (returns 401)
+- Revoked tokens cannot be used again (returns 401, or 409 within 10 seconds of a rotation)
 
 ---
 
@@ -360,7 +363,7 @@ Content-Type: application/json
 
 The `Retry-After` header value is the number of seconds until the rate limit window resets. Clients should respect it before retrying.
 
-**Keying:** Requests are keyed by `remoteAddr` (the direct TCP client IP). If the service runs behind a trusted reverse proxy, configure `server.forward-headers-strategy=framework` so the real client IP is extracted from `X-Forwarded-For`.
+**Keying:** Requests are keyed by `remoteAddr` (the direct TCP client IP). Behind a reverse proxy that address is the proxy's, so all clients share one bucket. **Do not set `server.forward-headers-strategy=framework` to work around this:** it takes the client address from `X-Forwarded-For` without checking who sent the header, so anyone who sends a different value per request bypasses the limit. Leave the property unset; trusted-proxy handling is not supported yet ([#32](https://github.com/tirth6851/auth-service-java/issues/32)).
 
 **Configuration** (overridable via environment):
 - `app.ratelimit.login.capacity` — max attempts per window (default: `10`)

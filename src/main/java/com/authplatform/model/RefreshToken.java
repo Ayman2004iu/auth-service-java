@@ -26,8 +26,12 @@ public class RefreshToken {
     @Column
     private Instant revokedAt;
 
+    // Set only by rotation, so logout and theft revocations never qualify for the reuse grace window.
+    @Column
+    private Instant rotatedAt;
+
     // Optimistic lock guard: two concurrent refreshes of the same token cannot both rotate it;
-    // the loser fails with an optimistic-lock exception (mapped to 401) instead of both succeeding.
+    // the loser fails with an optimistic-lock exception (mapped to 409) instead of both succeeding.
     @Version
     @Column(nullable = false)
     private Long version;
@@ -60,6 +64,17 @@ public class RefreshToken {
 
     public Instant getRevokedAt() { return revokedAt; }
     public void setRevokedAt(Instant revokedAt) { this.revokedAt = revokedAt; }
+
+    public Instant getRotatedAt() { return rotatedAt; }
+
+    public void markRotated(Instant at) {
+        this.revokedAt = at;
+        this.rotatedAt = at;
+    }
+
+    public boolean wasRotatedWithin(long windowMs) {
+        return rotatedAt != null && Instant.now().isBefore(rotatedAt.plusMillis(windowMs));
+    }
 
     /** Optimistic-lock version, managed by Hibernate. Exposed for observability/testing; no setter. */
     public Long getVersion() { return version; }

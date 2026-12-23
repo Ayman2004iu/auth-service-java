@@ -9,10 +9,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -653,6 +661,8 @@ class AuthControllerIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String tokenB = JsonPath.read(refreshResponse, "$.refreshToken");
 
+        endReuseGraceWindow();
+
         // Replaying the rotated token A is detected as reuse -> 401.
         mockMvc.perform(post("/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -666,6 +676,60 @@ class AuthControllerIntegrationTest {
                     .content("{\"refreshToken\":\"" + token + "\"}"))
                     .andExpect(status().isUnauthorized());
         }
+    }
+
+    @Test
+    void refresh_parallelRequestsWithSameToken_oneWins_othersGet409_andSessionSurvives() throws Exception {
+        mockMvc.perform(post("/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"email":"parallel@example.com","password":"pass1234"}
+                    """))
+                .andExpect(status().isOk());
+        String token = loginAndGetRefreshToken("parallel@example.com", "pass1234");
+
+        int parallel = 4;
+        ExecutorService pool = Executors.newFixedThreadPool(parallel);
+        List<MockHttpServletResponse> responses = new ArrayList<>();
+        try {
+            Callable<MockHttpServletResponse> refreshSameToken = () -> refresh(token);
+            for (Future<MockHttpServletResponse> f : pool.invokeAll(Collections.nCopies(parallel, refreshSameToken))) {
+                responses.add(f.get());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        responses.add(refresh(token)); // a straggler that arrives after the winner committed
+
+        assertThat(responses).extracting(MockHttpServletResponse::getStatus)
+                .containsOnlyOnce(200)
+                .containsOnly(200, 409);
+        for (MockHttpServletResponse response : responses) {
+            if (response.getStatus() == 409) {
+                assertThat(response.getContentAsString()).doesNotContain("refreshToken", "\"token\"");
+            }
+        }
+
+        MockHttpServletResponse winner = responses.stream().filter(r -> r.getStatus() == 200).findFirst().orElseThrow();
+        String next = JsonPath.read(winner.getContentAsString(), "$.refreshToken");
+        assertThat(refresh(next).getStatus()).isEqualTo(200);
+    }
+
+    private MockHttpServletResponse refresh(String token) throws Exception {
+        return mockMvc.perform(post("/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"" + token + "\"}"))
+                .andReturn().getResponse();
+    }
+
+    // Backdates rotations directly in the DB — avoids Thread.sleep
+    private void endReuseGraceWindow() {
+        refreshTokenRepository.findAll().stream()
+                .filter(rt -> rt.getRotatedAt() != null)
+                .forEach(rt -> {
+                    rt.markRotated(rt.getRotatedAt().minusSeconds(60));
+                    refreshTokenRepository.save(rt);
+                });
     }
 
     private String loginAndGetRefreshToken(String email, String password) throws Exception {
