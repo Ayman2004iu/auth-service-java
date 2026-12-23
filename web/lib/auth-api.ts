@@ -21,7 +21,10 @@ function requireAuthApiUrl(): string {
   if (!url) {
     throw new Error("AUTH_API_URL env var must be set");
   }
-  return url;
+  if (!/^https?:\/\//.test(url)) {
+    throw new Error("AUTH_API_URL must start with http:// or https://");
+  }
+  return url.replace(/\/+$/, "");
 }
 
 async function throwFromErrorBody(res: Response): Promise<never> {

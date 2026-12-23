@@ -4,8 +4,8 @@
 ##
 ## After deploying this blueprint in the Render dashboard (New -> Blueprint),
 ## you will still need to fill in the `sync: false` env vars manually:
-##   - auth-service-java: JWT_SECRET
-##   - auth-portal:       SESSION_SECRET
+##   - auth-service-java: JWT_SECRET, POSTGRES_JDBC_URL
+##   - auth-portal:       SESSION_SECRET, AUTH_API_URL (https://<backend>.onrender.com)
 ## Render will prompt for these during the blueprint's first deploy; they are
 ## never stored in this file. See docs/DEPLOYMENT.md for how to generate them.
 
@@ -53,15 +53,11 @@ services:
     buildCommand: npm install && npm run build
     startCommand: npm run start
     envVars:
-      # `host` resolves to the backend's onrender.com hostname without a
-      # scheme; Render blueprints can't concatenate strings, so if the app
-      # doesn't already assume https:// on a bare hostname, override this
-      # value in the dashboard with the full https://<backend>.onrender.com
-      # URL after first deploy (see docs/DEPLOYMENT.md).
+      # The backend's public URL, e.g. https://auth-service-java.onrender.com (copy it from the
+      # backend's dashboard page; Render may add a suffix to the name). Not derived with
+      # `fromService: host`: that is the private-network hostname, and free web services cannot
+      # receive private traffic.
       - key: AUTH_API_URL
-        fromService:
-          type: web
-          name: auth-service-java
-          property: host
+        sync: false
       - key: SESSION_SECRET
         sync: false

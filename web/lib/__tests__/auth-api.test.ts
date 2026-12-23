@@ -87,6 +87,19 @@ describe("auth-api", () => {
     await expect(logout("refresh")).rejects.toBeInstanceOf(AuthApiError);
   });
 
+  it("rejects an AUTH_API_URL without a scheme, such as a bare Render hostname", async () => {
+    vi.stubEnv("AUTH_API_URL", "auth-service-java.onrender.com");
+    await expect(login("user@example.com", "pw")).rejects.toThrow("AUTH_API_URL must start with http:// or https://");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("tolerates a trailing slash in AUTH_API_URL", async () => {
+    vi.stubEnv("AUTH_API_URL", "https://auth.test/");
+    fetchMock.mockResolvedValue(jsonResponse(pair));
+    await login("user@example.com", "pw");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://auth.test/auth/login");
+  });
+
   it("requires AUTH_API_URL to be set", async () => {
     vi.stubEnv("AUTH_API_URL", "");
     await expect(login("user@example.com", "pw")).rejects.toThrow("AUTH_API_URL env var must be set");
