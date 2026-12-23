@@ -84,4 +84,16 @@ describe("proxy silent refresh", () => {
 
     expectPageServedWithSessionUntouched(await visitAccount());
   });
+
+  it.each([429, 500, 502, 503])("keeps the session when the backend answers %i", async (status) => {
+    fetchMock.mockResolvedValue(errorResponse(status, "Unavailable"));
+
+    expectPageServedWithSessionUntouched(await visitAccount());
+  });
+
+  it("keeps the session when the backend is unreachable", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+
+    expectPageServedWithSessionUntouched(await visitAccount());
+  });
 });
