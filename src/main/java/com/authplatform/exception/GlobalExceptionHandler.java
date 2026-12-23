@@ -39,13 +39,12 @@ public class GlobalExceptionHandler {
         return ErrorResponse.of("Resource not found");
     }
 
-    // A concurrent refresh of the same token loses the optimistic-lock race. The token is no
-    // longer valid for this caller, so surface it as 401 (not a 500) — same shape as other
-    // invalid-token responses, and non-revealing.
+    // A concurrent refresh of the same token loses the optimistic-lock race. 409, not 401: the
+    // session is alive and the winner holds the new pair, so clients must not treat it as logged out.
     @ExceptionHandler(OptimisticLockingFailureException.class)
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleOptimisticLock(OptimisticLockingFailureException ex) {
-        return ErrorResponse.of("Invalid credentials");
+        return ErrorResponse.of("Refresh already in progress");
     }
 
     @ExceptionHandler(RateLimitExceededException.class)

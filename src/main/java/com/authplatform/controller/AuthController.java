@@ -86,6 +86,8 @@ public class AuthController {
             @ApiResponse(responseCode = "400", description = "Missing or blank refreshToken field",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "401", description = "Token not found, already revoked, or expired",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Token was rotated moments ago by a parallel request — session still active",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PostMapping("/refresh")

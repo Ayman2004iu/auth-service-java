@@ -54,14 +54,25 @@ Trade-off: an attacker holding only an *old, already-rotated* token can force-re
 session (a self-limiting nuisance, not credential theft). This is the standard, accepted posture for
 rotating refresh tokens — availability is sacrificed to guarantee a stolen token cannot be used.
 
-**Known UX sharp edge (accepted):** a legitimate client that submits `/auth/refresh`, has the
+**Grace window (added 2026-12-23):** for `app.refresh-token.reuse-grace-ms` (default 10 s) after a
+rotation, a replay of the rotated token gets **409 and no tokens**, and the family is kept. Browser
+tabs and link prefetches share one refresh token, so parallel refreshes are normal traffic; treating
+them as theft logged users out. `rotated_at` (`V4__add_rotated_at_to_refresh_tokens.sql`) marks
+rotation only, so a token revoked by logout or by a theft response gets no grace.
+
+- The state lives in the database, so it holds across any number of portal or backend instances.
+- **Trade-off:** a thief's replay inside the window no longer raises the alarm by itself. It yields
+  nothing, is logged, and the next replay after the window still revokes the family. If the thief
+  rotated first, the victim's first refresh within 10 s gets 409 and detection waits for the next one.
+- **Rejected:** issuing another pair inside the window (a stolen token would then work for 10 s), and
+  single-flight in the portal (covers one process only).
+
+**Known UX sharp edge (accepted), after the grace window:** a legitimate client that submits `/auth/refresh`, has the
 request succeed server-side but *not* see the response (network timeout), and then **retries with
 the same token** will trip reuse detection and be logged out of **every** device. Note this is only
 the *sequential* retry-after-commit case: two *concurrent* refreshes of the same token do not both
-enter the reuse branch — the optimistic-lock loser fails at commit (→401) without revoking the
-family (see "Concurrency guard"). A future mitigation, if the mass-logout proves too aggressive, is a
-short **grace window** that accepts the immediately-previous token for a few seconds instead of
-treating it as reuse. Deferred; current posture favors safety.
+enter the reuse branch — the optimistic-lock loser fails at commit (→409) without revoking the
+family (see "Concurrency guard").
 
 **Operational note:** `revokeFamily`'s `REQUIRES_NEW` briefly holds two connections from the pool
 (the suspended outer transaction plus the new one). Fine at HikariCP's default pool size (10); would
@@ -76,8 +87,8 @@ self-deadlock only at a pathologically small pool (size 1).
 Concurrent refresh with the same token could previously both succeed under READ_COMMITTED. This is
 now guarded by `@Version` optimistic locking on `RefreshToken` (column added in
 `V3__add_version_to_refresh_tokens.sql`). Two concurrent rotations of the same token cannot both
-commit — the loser fails with an optimistic-lock exception, mapped to 401 by `GlobalExceptionHandler`
-(same non-revealing shape as other invalid-token responses).
+commit — the loser fails with an optimistic-lock exception, mapped to 409 by `GlobalExceptionHandler`
+(the same response as a replay inside the grace window: the session is alive, the winner has the pair).
 
 ## Database
 

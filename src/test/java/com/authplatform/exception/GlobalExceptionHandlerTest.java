@@ -11,12 +11,12 @@ class GlobalExceptionHandlerTest {
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
     @Test
-    void handleOptimisticLock_mapsToInvalidCredentials() {
+    void handleOptimisticLock_mapsToRefreshInProgress() {
         ErrorResponse body = handler.handleOptimisticLock(
                 new ObjectOptimisticLockingFailureException(RefreshToken.class, 1L));
 
         assertThat(body.success()).isFalse();
-        assertThat(body.error()).isEqualTo("Invalid credentials"); // non-revealing, same shape as other 401s
+        assertThat(body.error()).isEqualTo("Refresh already in progress"); // same body as a replay inside the grace window
         assertThat(body.details()).isNull();
     }
 

@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 class RefreshTokenServiceTest {
 
     private static final long TTL_MS = 604_800_000L; // 7 days
+    private static final long GRACE_MS = 10_000L;
 
     @Mock RefreshTokenRepository repository;
     @Mock RefreshTokenReuseHandler reuseHandler;
@@ -35,7 +36,7 @@ class RefreshTokenServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RefreshTokenService(repository, reuseHandler, TTL_MS);
+        service = new RefreshTokenService(repository, reuseHandler, TTL_MS, GRACE_MS);
     }
 
     private static String sha256(String input) {
@@ -73,6 +74,7 @@ class RefreshTokenServiceTest {
 
         assertThat(result).isSameAs(active);
         assertThat(result.getRevokedAt()).isNotNull();          // old token now revoked (rotated)
+        assertThat(result.getRotatedAt()).isEqualTo(result.getRevokedAt());
         verify(repository).save(active);
         verify(reuseHandler, never()).revokeFamily(any());      // not a reuse
     }
@@ -110,6 +112,50 @@ class RefreshTokenServiceTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("401");
         verify(reuseHandler).revokeFamily(7L);                  // whole family killed
+    }
+
+    @Test
+    void validateAndRotate_replayWithinGrace_throws409_andKeepsFamily() {
+        String raw = "just-rotated";
+        RefreshToken rotated = rotatedToken(raw, Instant.now().minusMillis(GRACE_MS / 2));
+        when(repository.findByToken(sha256(raw))).thenReturn(Optional.of(rotated));
+
+        assertThatThrownBy(() -> service.validateAndRotate(raw))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("409");
+        verify(reuseHandler, never()).revokeFamily(any());
+        verify(repository, never()).save(any());                // no new token can come out of the grace window
+    }
+
+    @Test
+    void validateAndRotate_replayAfterGrace_revokesFamilyAndThrows401() {
+        String raw = "rotated-long-ago";
+        RefreshToken rotated = rotatedToken(raw, Instant.now().minusMillis(GRACE_MS + 1_000));
+        when(repository.findByToken(sha256(raw))).thenReturn(Optional.of(rotated));
+
+        assertThatThrownBy(() -> service.validateAndRotate(raw))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("401");
+        verify(reuseHandler).revokeFamily(7L);
+    }
+
+    @Test
+    void validateAndRotate_justLoggedOutToken_getsNoGrace() {
+        String raw = "just-logged-out";
+        RefreshToken loggedOut = new RefreshToken(sha256(raw), 7L, Instant.now().plusSeconds(3600));
+        loggedOut.setRevokedAt(Instant.now());                  // revoked, but never rotated
+        when(repository.findByToken(sha256(raw))).thenReturn(Optional.of(loggedOut));
+
+        assertThatThrownBy(() -> service.validateAndRotate(raw))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("401");
+        verify(reuseHandler).revokeFamily(7L);
+    }
+
+    private static RefreshToken rotatedToken(String raw, Instant rotatedAt) {
+        RefreshToken token = new RefreshToken(sha256(raw), 7L, Instant.now().plusSeconds(3600));
+        token.markRotated(rotatedAt);
+        return token;
     }
 
     @Test

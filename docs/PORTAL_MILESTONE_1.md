@@ -65,7 +65,7 @@ web/
 ## D. Data flow
 - **Signup:** form (zod: valid email, password ≥ backend min) → `/api/auth/signup` → backend `/auth/signup` → decode `sub`/`email` from returned access token → `iron-session` save → redirect `/account`. Map 409→"email already registered", 400→field errors.
 - **Login:** → backend `/auth/login` → save session → redirect `/account` (or `?next`). Map 401→generic "invalid email or password".
-- **Silent refresh:** `getValidSession()` — if `accessTokenExpiresAt` within ~60s/passed, call backend `/auth/refresh` with the stored refresh token; on 200 rotate + re-save cookie; on 401 destroy cookie → treat as logged out. BFF is the single refresh holder → no multi-tab race.
+- **Silent refresh:** `getValidSession()` — if `accessTokenExpiresAt` within ~60s/passed, call backend `/auth/refresh` with the stored refresh token; on 200 rotate + re-save cookie; on 401 destroy cookie → treat as logged out. On 409 (a parallel request already rotated the token) keep the cookie and serve the page: tabs and prefetches share one cookie, so they do race.
 - **Logout:** read session → backend `/auth/logout {refreshToken}` → destroy cookie → redirect `/login`. (Note: the current access JWT stays valid until ≤15-min expiry; there is no protected backend endpoint it can reach anyway.)
 - **Account identity:** M1 decodes the access-token payload (base64 middle segment, decode-only — the token is server-held and came directly from the trusted service) to render email+userId. No signature verification in the BFF.
 

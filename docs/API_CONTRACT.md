@@ -124,12 +124,15 @@ Exchange a valid refresh token for a new token pair (rotates the refresh token).
 
 The submitted refresh token is immediately revoked; the response contains a new pair. Do not reuse the old refresh token.
 
+A replay of a token that was rotated in the last 10 seconds (`app.refresh-token.reuse-grace-ms`) returns 409 and no tokens: a parallel request already refreshed the session, so use the pair it received. A later replay returns 401 and revokes all of the user's refresh tokens (reuse detection).
+
 **Errors:**
 
 | Status | Message | Cause |
 |--------|---------|-------|
 | 400 | Validation failed | Missing refreshToken field |
 | 401 | Invalid credentials | Token not found, already revoked, or expired |
+| 409 | Refresh already in progress | Token was rotated moments ago by a parallel request; the session is still active |
 | 500 | An unexpected error occurred | Server error |
 
 **Example:**
