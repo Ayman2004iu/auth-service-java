@@ -5,7 +5,7 @@ Planned 2026-07-08. Not yet implemented. Target: a new `web/` Next.js project (A
 
 Backend facts this plan depends on (verified against source this session):
 - `POST /auth/signup`, `POST /auth/login` → `200 {token, tokenType:"Bearer", refreshToken}`
-- `POST /auth/refresh` → `200` new pair; reuse/expired/revoked → `401` (family revoked on reuse)
+- `POST /auth/refresh` → `200` new pair; reuse/expired/revoked → `401` (family revoked on reuse); rotated in the last 10 s → `409`
 - `POST /auth/logout` (body `{refreshToken}`) → `204`, idempotent
 - `GET /actuator/health` → `200 {status:"UP"}`
 - JWT HS256, `sub`=userId, `email` claim; access TTL 15min prod / 1h dev; refresh 7d
@@ -73,7 +73,7 @@ web/
 - **Invalid credentials:** backend 401 → generic inline error, no email-vs-password distinction (match enumeration-safe backend).
 - **Expired access token:** silent refresh; transparent.
 - **Expired/revoked refresh token:** `/auth/refresh` 401 → destroy cookie → redirect `/login` with "session expired" notice.
-- **Reuse-detection logout:** same handling as revoked (family already revoked server-side); destroy + re-login. Rare because the BFF is the sole refresh holder.
+- **Reuse-detection logout:** same handling as revoked (family already revoked server-side); destroy + re-login.
 - **Direct nav to protected route while logged out:** middleware → 307 `/login?next=<path>`; after login redirect to `next` **only if it's a local path** (open-redirect guard).
 
 ## F. First 10 coding tasks

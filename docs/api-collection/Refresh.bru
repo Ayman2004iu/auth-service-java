@@ -34,5 +34,5 @@ tests {
 docs {
   Exchanges the saved refresh token for a new pair. The submitted refresh
   token is revoked, so the new one is saved over it. Sending the old one again
-  returns 401.
+  returns 409 for the first 10 seconds and 401 after that.
 }

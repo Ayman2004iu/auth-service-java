@@ -289,7 +289,7 @@ An opaque UUID v4. Stored as a SHA-256 hash in the database. TTL: 7 days (`app.r
 
 - Rotate on every `/auth/refresh` call — always use the latest token
 - Revoked on `/auth/logout`
-- Revoked tokens cannot be used again (returns 401)
+- Revoked tokens cannot be used again (returns 401, or 409 within 10 seconds of a rotation)
 
 ---
 
