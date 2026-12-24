@@ -1,8 +1,8 @@
 # Session Handoff
 
-**Last updated**: 2026-12-24 (security headers, refresh token purge, new contributor issues)
-**Branch**: `fix/security-headers` (local, not pushed). `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
-**Tests**: on this branch **82 backend tests** (`mvn test`) and **31 web tests** (`cd web && npm test`) pass locally; web lint and build clean. The Docker-gated Postgres tests were not run locally; CI runs them on every PR. The web portal still has no end-to-end tests.
+**Last updated**: 2026-12-24 (security headers, refresh token purge, new contributor issues; on `main`)
+**Branch**: `main`. `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
+**Tests**: **84 backend tests** (`mvn test`) and **42 web tests** (`cd web && npm test`) pass locally; web lint and build clean. The Docker-gated Postgres tests were not run locally; CI runs them. The web portal still has no end-to-end tests.
 **Current goal**: turn the project into a healthy open-source project (`docs/OPEN_SOURCE_LAUNCH.md`). Repo files, GitHub settings, branch protection, starter issues, CI, the Spring Boot upgrade, and four outside-contributor PRs are done. Remaining: PR #14, the Best Practices badge, the niche comparison, and the launch itself.
 
 ---
@@ -10,12 +10,11 @@
 ## Session 2026-12-24 (security headers, token purge, contributor issues)
 
 - **Deployed:** PR #65 is merged and both services are live on Render (free plan; the database expires 2027-01-23; merges do not auto-deploy).
-- **This branch:** the backend sends HSTS on every response (without `includeSubDomains`) and the portal sends frame, content-type, referrer and HSTS headers. Forwarded headers are still ignored. Check the headers again after deploying.
-- **`feat/purge-expired-refresh-tokens` (local, not pushed):** scheduled deletion of old refresh tokens for #62, with migration `V5`. `V5` and the delete query have not been run by CI on PostgreSQL yet.
-- **After merging both:** update the test count and test table in `README.md`.
+- **Added:** the backend sends HSTS on every response (without `includeSubDomains`) and the portal sends frame, content-type, referrer and HSTS headers. Forwarded headers are still ignored. The portal also has a small hardening of the post-login redirect.
+- **Also added:** scheduled deletion of old refresh tokens (#62), with migration `V5`. CI applies `V5` on PostgreSQL but does not run the delete query there.
 - **Issues:** #66 to #77 filed for contributors. #56 (harsh25519), #57 (Siddardha-CH) and #32 (Contributerr27, PR #48 needs changes) are assigned; do not write their code.
 - **Spring Boot:** open-source support for 3.5 is reported to have ended on 2026-06-30. Moving to Boot 4 needs a decision (D-012).
-- **Next:** open PRs for the local branches when the owner agrees, then deploy by hand.
+- **Next:** deploy both services by hand (portal first, backend after CI is green), then check the headers on the live site.
 
 ---
 

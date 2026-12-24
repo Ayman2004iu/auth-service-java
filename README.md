@@ -163,7 +163,7 @@ notes: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 ## Testing
 
 ```bash
-mvn test                              # 81 tests, in-memory H2, no Docker needed
+mvn test                              # 84 tests, in-memory H2, no Docker needed
 mvn test -Dtest=AuthServiceTest       # one class
 mvn clean test jacoco:report          # coverage: target/site/jacoco/index.html
 mvn -Pintegration-test verify         # also runs the Postgres Testcontainers test (needs Docker)
@@ -181,9 +181,10 @@ mvn -Pintegration-test verify         # also runs the Postgres Testcontainers te
 | `RefreshTokenPurgeServiceTest` | `@SpringBootTest` + H2: what the purge deletes, configured interval | 2 |
 | `RefreshTokenReusePoolTest` | `@SpringBootTest` + H2: reuse detection on a pool of one | 1 |
 | `ForwardedHeaderDefaultTest` | Unit | 1 |
+| `SecurityHeadersTest` | `@SpringBootTest` + MockMvc: the HSTS header | 3 |
 | `PostgresFlywayIntegrationTest` | Testcontainers, Docker-gated, excluded from `mvn test` | 3 |
 
-The web portal has no automated test suite yet; CI does lint and build it (`Web Build` job).
+The web portal has 42 Vitest tests (`cd web && npm test`); CI runs them, then lints and builds it (`Web Build` job).
 
 ## Security notes
 
