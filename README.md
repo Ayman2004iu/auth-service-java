@@ -125,6 +125,7 @@ Secrets and environment-specific values come from environment variables. Default
 | `app.jwt.expiration-ms` | `3600000` (1 h); `900000` (15 min) in `prod` | Access token lifetime. |
 | `app.refresh-token.ttl-ms` | `604800000` (7 days) | Refresh token lifetime. |
 | `app.refresh-token.reuse-grace-ms` | `10000` (10 s) | How long a just-rotated refresh token gets `409` instead of triggering reuse detection. `0` disables the window. |
+| `server.forward-headers-strategy` | `none` | Forwarded headers are ignored. Changing it lets `X-Forwarded-For` choose the rate-limit key; see the security notes. |
 | `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | Comma-separated explicit origins. |
 | `app.ratelimit.login.capacity` / `.refill-period-seconds` | `10` / `600` | Login attempts per IP per window. |
 | `app.ratelimit.signup.capacity` / `.refill-period-seconds` | `10` / `600` | Signup attempts per IP per window. |
@@ -189,7 +190,7 @@ The web portal has no automated test suite yet; CI does lint and build it (`Web 
   15-minute production lifetime limits the exposure.
 - **No TLS in the app.** Terminate TLS at a reverse proxy or load balancer.
 - **Rate limiting is per instance and keyed on the socket address.** It uses `request.getRemoteAddr()`,
-  deliberately not `X-Forwarded-For` (which clients can forge). Behind a reverse proxy that address is the
+  deliberately not `X-Forwarded-For` (which clients can forge), and `server.forward-headers-strategy=none` keeps Spring Boot from turning it on by itself on cloud platforms. Behind a reverse proxy that address is the
   proxy's, so all clients would share one bucket, and several replicas multiply the limit. A shared store
   such as Redis and trusted-proxy handling are not implemented.
 - **Password policy is minimal:** 8 characters minimum. NIST SP 800-63B favours length over composition rules.
