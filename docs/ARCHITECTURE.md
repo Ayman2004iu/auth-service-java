@@ -106,6 +106,7 @@ H2 in-memory; schema auto-created on startup via Hibernate DDL-auto = update.
 - **Threat**: plaintext passwords in logs/responses (mitigated by never returning password field)
 - **Threat**: token replay (mitigated by expiry; no revocation in Phase 1)
 - **Threat**: man-in-the-middle (mitigated by HTTPS in production)
+- **Threat**: protocol downgrade and clickjacking (mitigated by HSTS and framing headers on the API and web portal; see API_CONTRACT.md, Security Headers)
 
 ## Error Handling
 

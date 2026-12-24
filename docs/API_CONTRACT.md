@@ -426,6 +426,22 @@ app.cors.allowed-origins=https://your-frontend-domain.com
 
 ---
 
+## Security Headers
+
+The API sends `Strict-Transport-Security: max-age=31536000` on every response. It does not wait for the request to look secure, because TLS usually ends at a proxy and the service ignores forwarded headers. `includeSubDomains` is not set, so other subdomains are unaffected. Browsers ignore this header over plain HTTP, so local development is unaffected. It also sends `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN`.
+
+The web portal sends these on every route (`web/next.config.ts`):
+
+| Header | Value |
+|--------|-------|
+| `X-Frame-Options` | `DENY` |
+| `Content-Security-Policy` | `frame-ancestors 'none'` |
+| `Strict-Transport-Security` | `max-age=31536000` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+
+---
+
 ## Content Negotiation
 
 - **Request**: `Content-Type: application/json`
