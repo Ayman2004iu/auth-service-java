@@ -190,6 +190,7 @@ These overrides only apply when the `prod` profile is active.
 | `server.forward-headers-strategy` | none | string | Ignore `X-Forwarded-*` headers. Keep it `none` until trusted-proxy handling exists (#32) |
 | `app.jwt.secret` | (required) | string | HMAC secret, min 32 chars |
 | `app.jwt.expiration-ms` | 3600000 | long | Token TTL in milliseconds |
+| `app.refresh-token.purge-interval-ms` | 3600000 | long | Delay between runs of the job that deletes refresh tokens expired for longer than one `app.refresh-token.ttl-ms`, in milliseconds. Must be greater than 0. The first run is 60 s after startup |
 | `spring.jpa.hibernate.ddl-auto` | update | string | DDL: `create-drop` (test), `update` (dev), `validate` (prod) |
 
 ### Database Properties (Injected)

@@ -90,8 +90,11 @@ When the app starts in `prod` profile, Flyway automatically applies any pending 
 |-----------|-------------|
 | `V1__create_users_table.sql` | `users` table with LOWER(email) unique index |
 | `V2__create_refresh_tokens_table.sql` | `refresh_tokens` table with FK to users |
+| `V3__add_version_to_refresh_tokens.sql` | `version` column for optimistic locking |
+| `V4__add_rotated_at_to_refresh_tokens.sql` | `rotated_at` column for the reuse grace window |
+| `V5__add_expires_at_index_to_refresh_tokens.sql` | Index on `expires_at` for the expired-token purge |
 
-Migrations are append-only — never edit an existing migration file. Create a new `V3__...` file for schema changes.
+Migrations are append-only — never edit an existing migration file. Create a new `V6__...` file for schema changes.
 
 ---
 

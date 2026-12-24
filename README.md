@@ -125,6 +125,7 @@ Secrets and environment-specific values come from environment variables. Default
 | `app.jwt.expiration-ms` | `3600000` (1 h); `900000` (15 min) in `prod` | Access token lifetime. |
 | `app.refresh-token.ttl-ms` | `604800000` (7 days) | Refresh token lifetime. |
 | `app.refresh-token.reuse-grace-ms` | `10000` (10 s) | How long a just-rotated refresh token gets `409` instead of triggering reuse detection. `0` disables the window. |
+| `app.refresh-token.purge-interval-ms` | `3600000` (1 h) | How often refresh tokens expired for longer than one `ttl-ms` are deleted; the first run is 60 s after startup. Must be greater than `0`. |
 | `server.forward-headers-strategy` | `none` | Forwarded headers are ignored. Changing it lets `X-Forwarded-For` choose the rate-limit key; see the security notes. |
 | `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | Comma-separated explicit origins. |
 | `app.ratelimit.login.capacity` / `.refill-period-seconds` | `10` / `600` | Login attempts per IP per window. |
@@ -162,7 +163,7 @@ notes: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 ## Testing
 
 ```bash
-mvn test                              # 72 tests, in-memory H2, no Docker needed
+mvn test                              # 81 tests, in-memory H2, no Docker needed
 mvn test -Dtest=AuthServiceTest       # one class
 mvn clean test jacoco:report          # coverage: target/site/jacoco/index.html
 mvn -Pintegration-test verify         # also runs the Postgres Testcontainers test (needs Docker)
@@ -170,13 +171,16 @@ mvn -Pintegration-test verify         # also runs the Postgres Testcontainers te
 
 | Class | Type | Tests |
 |-------|------|-------|
-| `AuthControllerIntegrationTest` | `@SpringBootTest` + MockMvc + H2: full HTTP contract, rate limits, CORS | 40 |
+| `AuthControllerIntegrationTest` | `@SpringBootTest` + MockMvc + H2: full HTTP contract, rate limits, CORS | 42 |
+| `RefreshTokenServiceTest` | Unit (Mockito) | 11 |
 | `JwtUtilTest` | Unit | 8 |
-| `RefreshTokenServiceTest` | Unit (Mockito) | 8 |
 | `JwtAuthenticationFilterTest` | Unit | 7 |
 | `AuthServiceTest` | Unit (Mockito) | 5 |
 | `GlobalExceptionHandlerTest` | Unit | 2 |
 | `RefreshTokenOptimisticLockTest` | Repository | 2 |
+| `RefreshTokenPurgeServiceTest` | `@SpringBootTest` + H2: what the purge deletes, configured interval | 2 |
+| `RefreshTokenReusePoolTest` | `@SpringBootTest` + H2: reuse detection on a pool of one | 1 |
+| `ForwardedHeaderDefaultTest` | Unit | 1 |
 | `PostgresFlywayIntegrationTest` | Testcontainers, Docker-gated, excluded from `mvn test` | 3 |
 
 The web portal has no automated test suite yet; CI does lint and build it (`Web Build` job).

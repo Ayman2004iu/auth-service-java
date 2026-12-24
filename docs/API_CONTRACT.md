@@ -166,10 +166,10 @@ The active JWT access token is NOT revoked (it expires naturally per `app.jwt.ex
 | Status | Message | Cause |
 |--------|---------|-------|
 | 400 | Validation failed | Missing refreshToken field |
-| 401 | Invalid credentials | Token not found in database |
+| 401 | Invalid credentials | Token not found in database (including a purged one, see [Refresh Token](#refresh-token)) |
 | 500 | An unexpected error occurred | Server error |
 
-**Note:** Logout with an already-revoked token returns 204 (idempotent — the session was already ended).
+**Note:** Logout with an already-revoked token returns 204 (idempotent — the session was already ended), until the token is purged.
 
 **Example:**
 ```bash
@@ -290,6 +290,7 @@ An opaque UUID v4. Stored as a SHA-256 hash in the database. TTL: 7 days (`app.r
 - Rotate on every `/auth/refresh` call — always use the latest token
 - Revoked on `/auth/logout`
 - Revoked tokens cannot be used again (returns 401, or 409 within 10 seconds of a rotation)
+- A scheduled job (`app.refresh-token.purge-interval-ms`, default 1 hour) deletes tokens that have been expired for longer than one token lifetime (`app.refresh-token.ttl-ms`). Replaying a deleted token returns 401 without revoking the user's other tokens
 
 ---
 

@@ -81,7 +81,21 @@ one to keep it that way.
 
 ### Revocation model
 
-`revokedAt` is a nullable timestamp. Revoked = `revokedAt IS NOT NULL`. Tokens are never deleted (supports audit trail). `POST /auth/logout` sets `revokedAt`; idempotent on already-revoked tokens (returns 204).
+`revokedAt` is a nullable timestamp. Revoked = `revokedAt IS NOT NULL`. `POST /auth/logout` sets `revokedAt`; idempotent on already-revoked tokens (returns 204).
+
+### Purging expired tokens
+
+`RefreshTokenPurgeService` deletes rows that have been expired for longer than one refresh-token
+lifetime (`expires_at < now - app.refresh-token.ttl-ms`, so 7 days past expiry by default): 60 s after
+startup, then every `app.refresh-token.purge-interval-ms` (default 1 h). Until then the row is kept,
+revoked or not, because reuse detection recognises a replay by finding its row: if a thief rotated a
+stolen token, the owner replaying it shortly after it expired still revokes the thief's tokens. Every
+instance runs the job; the delete is idempotent, so no lock is needed.
+
+**Trade-off:** once a token is purged it is unknown. Replaying it more than one lifetime after it
+expired returns a plain 401 and no longer revokes the family, and logging out with it returns 401
+instead of 204. The purge also ends the table's use as a long-term audit trail; the reuse warning in
+the logs remains.
 
 ### Concurrency guard (implemented)
 
@@ -93,7 +107,7 @@ commit — the loser fails with an optimistic-lock exception, mapped to 409 by `
 
 ## Database
 
-`V2__create_refresh_tokens_table.sql` adds the `refresh_tokens` table in PostgreSQL. Dev/test continues to use H2 + `ddl-auto=update` (Flyway disabled). The `created_at` column has no DB default — set by `@PrePersist`, matching V1 `users.created_at`.
+`V2__create_refresh_tokens_table.sql` adds the `refresh_tokens` table in PostgreSQL. Dev/test continues to use H2 + `ddl-auto=update` (Flyway disabled). The `created_at` column has no DB default — set by `@PrePersist`, matching V1 `users.created_at`. `V5__add_expires_at_index_to_refresh_tokens.sql` indexes `expires_at` for the purge.
 
 ## Access token TTL note
 
