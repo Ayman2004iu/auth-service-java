@@ -1,9 +1,19 @@
 # Session Handoff
 
-**Last updated**: 2026-12-23 (demo blockers fixed on a local branch, not pushed)
-**Branch**: `fix/demo-blockers`, cut from `main`, local only. `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
+**Last updated**: 2026-12-24 (forwarded-header default fixed on `fix/forwarded-header-default`)
+**Branch**: `fix/forwarded-header-default`, cut from `main`. `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
 **Tests**: **78 backend tests** (`mvn clean verify`) and **31 web tests** (`cd web && npm test`) pass locally; web lint and build clean. The 3 Docker-gated Postgres tests were not run locally; CI runs them on every PR. The web portal still has no end-to-end tests.
 **Current goal**: turn the project into a healthy open-source project (`docs/OPEN_SOURCE_LAUNCH.md`). Repo files, GitHub settings, branch protection, starter issues, CI, the Spring Boot upgrade, and four outside-contributor PRs are done. Remaining: PR #14, the Best Practices badge, the niche comparison, and the launch itself.
+
+---
+
+## Session 2026-12-24 (forwarded headers; branch `fix/forwarded-header-default`)
+
+- **Fixed:** with `server.forward-headers-strategy` unset, Spring Boot turns header handling on by itself on detected cloud platforms (Kubernetes among them), so a forged `X-Forwarded-For` could pick its own rate-limit bucket. Now set to `none`; `ForwardedHeaderDefaultTest` covers it against the shipped `application.properties`.
+- **Tests:** `mvn clean verify` 79 pass. The Docker-gated Postgres tests and the web tests were not run locally (no web change).
+- **Side effect:** on those platforms behind a TLS proxy, the app no longer sees requests as HTTPS, so it stops sending HSTS itself.
+- **Also today:** #56 and #57 assigned to contributors. PR #48 (ADR-008) still needs changes.
+- **Next:** open the PR for this branch, merge when CI is green.
 
 ---
 

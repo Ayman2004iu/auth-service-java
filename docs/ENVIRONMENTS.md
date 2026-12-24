@@ -187,6 +187,7 @@ These overrides only apply when the `prod` profile is active.
 | Property | Default | Type | Description |
 |----------|---------|------|-------------|
 | `server.port` | 8080 | int | HTTP port |
+| `server.forward-headers-strategy` | none | string | Ignore `X-Forwarded-*` headers. Keep it `none` until trusted-proxy handling exists (#32) |
 | `app.jwt.secret` | (required) | string | HMAC secret, min 32 chars |
 | `app.jwt.expiration-ms` | 3600000 | long | Token TTL in milliseconds |
 | `spring.jpa.hibernate.ddl-auto` | update | string | DDL: `create-drop` (test), `update` (dev), `validate` (prod) |

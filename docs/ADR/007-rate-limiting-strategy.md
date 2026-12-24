@@ -44,7 +44,7 @@ Registered via `WebMvcConfigurer.addInterceptors()` scoped to `/auth/login` only
 
 ### Keying: Remote Address (not X-Forwarded-For)
 
-`request.getRemoteAddr()` is used, not `X-Forwarded-For`.
+`request.getRemoteAddr()` is used, not `X-Forwarded-For`. The shipped config sets `server.forward-headers-strategy=none`, because Spring Boot otherwise lets that header change `getRemoteAddr()` on some cloud platforms.
 
 `X-Forwarded-For` is an arbitrary HTTP header that any client can forge. Keying on it would allow an attacker to bypass the limiter by sending a different XFF value per request, effectively giving themselves unlimited buckets.
 
