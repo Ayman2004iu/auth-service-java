@@ -187,7 +187,7 @@ These overrides only apply when the `prod` profile is active.
 | Property | Default | Type | Description |
 |----------|---------|------|-------------|
 | `server.port` | 8080 | int | HTTP port |
-| `server.forward-headers-strategy` | none | string | Ignore `X-Forwarded-*` headers. Keep it `none` until trusted-proxy handling exists (#32) |
+| `server.request.header.forwarded.strategy` | none | string | Ignore `X-Forwarded-*` headers. Keep it `none` until trusted-proxy handling exists (#32). Was `server.forward-headers-strategy` before Boot 4.2; remove any override of the old name (including `SERVER_FORWARD_HEADERS_STRATEGY`), because startup fails when both are set |
 | `app.jwt.secret` | (required) | string | HMAC secret, min 32 chars |
 | `app.jwt.expiration-ms` | 3600000 | long | Token TTL in milliseconds |
 | `app.refresh-token.purge-interval-ms` | 3600000 | long | Delay between runs of the job that deletes refresh tokens expired for longer than one `app.refresh-token.ttl-ms`, in milliseconds. Must be greater than 0. The first run is 60 s after startup |

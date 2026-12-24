@@ -119,7 +119,7 @@ Record of every significant architectural or engineering decision made during de
 
 ---
 
-## D-012 — Upgrade to Spring Boot 3.5.16 (and JJWT 0.13.0, springdoc 2.10.0)
+## D-012 — Upgrade to Spring Boot 3.5.16 (and JJWT 0.13.0, springdoc 2.10.0) *(superseded by D-013)*
 
 **Date:** 2026-11-10
 **Decision:** Move from Spring Boot 3.2.5 to **3.5.16** (the newest 3.5.x), JJWT 0.12.5 → **0.13.0**, springdoc 2.5.0 → **2.10.0** (built on Boot 3.5.16), and let Spring Boot manage the Testcontainers version (1.21.4) instead of pinning 1.19.7. Add the **`flyway-database-postgresql`** module. Java stays at 17.
@@ -132,3 +132,21 @@ Record of every significant architectural or engineering decision made during de
 **Verification:** clean `mvn clean test` (72/72) with `spring-boot-properties-migrator` temporarily enabled (no renamed or removed properties reported); the packaged app was started and the full API flow exercised by hand (signup, `/auth/me`, tampered and missing tokens, refresh rotation, reuse detection and family revocation, logout, validation errors, Swagger UI, 404 vs 401); the real-Postgres test, extended to cover refresh rotation and reuse detection, runs in CI.
 **Known leftovers:** `Bandwidth.classic` / `Refill` in `RateLimitInterceptor` are deprecated in Bucket4j 8.10 (unrelated to this upgrade). The Dockerfile's `maven:3.8-openjdk-17` build image was not exercised or changed.
 **Consequences:** Boot 3.5 is the line to stay on until 3.5 reaches end of support; Boot 4 is a separate, larger migration. Dependabot ignores major-version bumps (D-011), so Spring Boot minor/patch updates in the 3.5 line still arrive.
+
+---
+
+## D-013 — Upgrade to Spring Boot 4.2.1 (supersedes D-012)
+
+**Date:** 2026-12-24
+**Decision:** Move from Spring Boot 3.5.16 to **4.2.1** and springdoc 2.10.0 → **3.3.1** (built on Boot 4.2). JJWT stays at 0.13.0, Java stays at 17.
+**Reason:** Open-source support for Boot 3.5 ended on 2026-06-30. 4.0 ends on 2026-12-31 and 4.1 on 2027-07-31; 4.2 is supported until 2027-12-31 (`https://api.spring.io/projects/spring-boot/generations`).
+**What changed that matters:**
+- **Auto-configuration is split into modules.** Flyway needs `spring-boot-starter-flyway` and the H2 console needs `spring-boot-h2console`. With `flyway-core` alone, migrations do not run, and the H2 tests cannot show it. `flyway-database-postgresql` is still required.
+- **Jackson 3** (`tools.jackson`) handles HTTP JSON. `Http401UnauthorizedEntryPoint` now takes a `JsonMapper`. Jackson 2 stays on the classpath for `jjwt-jackson`.
+- **`server.forward-headers-strategy` is now `server.request.header.forwarded.strategy`.** Still `none`; the platform default still trusts `X-Forwarded-For` without it. Setting both names fails startup.
+- **Testcontainers 2.0** and renamed Boot test starters and packages.
+- **Versions:** Spring Framework 7.1, Spring Security 7.2, Hibernate 7.4, Tomcat 11.0, Flyway 12.11, H2 2.5.
+**Behaviour changes** (old and new jars compared): content after a JSON request body now gets 400 (was accepted); response fields are in alphabetical order; `/actuator/health` adds `"groups":["liveness","readiness"]`; error responses send `Content-Length` instead of chunked encoding; the H2 console redirect (`dev`) is relative.
+**Verification:** `mvn test` 84/84. On PostgreSQL 16.16 (embedded, no Docker): a fresh database got V1–V5 and passed schema validation; a database created by the 3.5.16 jar validated at version 5 and its users and tokens still worked; the three tests of `PostgresFlywayIntegrationTest` passed against it through a temporary copy.
+**Not verified:** the Testcontainers run itself and the Docker image build (no Docker), and running on a Java 17 runtime (all classes in the jar are Java 17 or older, but it was run on JDK 24).
+**Known leftovers:** `TestRestTemplate` and `@AutoConfigureTestRestTemplate` are deprecated for removal in 4.2; moving `PostgresFlywayIntegrationTest` to `RestTestClient` is a separate change.

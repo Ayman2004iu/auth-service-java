@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/tirth6851/auth-service-java/actions/workflows/ci.yml/badge.svg)](https://github.com/tirth6851/auth-service-java/actions/workflows/ci.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-blue?logo=openjdk)
-![Spring Boot 3.5.16](https://img.shields.io/badge/Spring%20Boot-3.5.16-brightgreen?logo=springboot)
+![Spring Boot 4.2.1](https://img.shields.io/badge/Spring%20Boot-4.2.1-brightgreen?logo=springboot)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/tirth6851/auth-service-java/badge)](https://securityscorecards.dev/viewer/?uri=github.com/tirth6851/auth-service-java)
 
-A small, readable, self-hostable authentication service built with Spring Boot 3.5 and Java 17:
+A small, readable, self-hostable authentication service built with Spring Boot 4.2 and Java 17:
 email and password signup and login, short-lived JWT access tokens, rotating refresh tokens with reuse
 detection, and per-IP rate limiting. It ships with an optional Next.js web portal in [`web/`](web/).
 
@@ -126,7 +126,7 @@ Secrets and environment-specific values come from environment variables. Default
 | `app.refresh-token.ttl-ms` | `604800000` (7 days) | Refresh token lifetime. |
 | `app.refresh-token.reuse-grace-ms` | `10000` (10 s) | How long a just-rotated refresh token gets `409` instead of triggering reuse detection. `0` disables the window. |
 | `app.refresh-token.purge-interval-ms` | `3600000` (1 h) | How often refresh tokens expired for longer than one `ttl-ms` are deleted; the first run is 60 s after startup. Must be greater than `0`. |
-| `server.forward-headers-strategy` | `none` | Forwarded headers are ignored. Changing it lets `X-Forwarded-For` choose the rate-limit key; see the security notes. |
+| `server.request.header.forwarded.strategy` | `none` | Forwarded headers are ignored. Changing it lets `X-Forwarded-For` choose the rate-limit key; see the security notes. |
 | `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | Comma-separated explicit origins. |
 | `app.ratelimit.login.capacity` / `.refill-period-seconds` | `10` / `600` | Login attempts per IP per window. |
 | `app.ratelimit.signup.capacity` / `.refill-period-seconds` | `10` / `600` | Signup attempts per IP per window. |
@@ -195,7 +195,7 @@ The web portal has 42 Vitest tests (`cd web && npm test`); CI runs them, then li
   15-minute production lifetime limits the exposure.
 - **No TLS in the app.** Terminate TLS at a reverse proxy or load balancer.
 - **Rate limiting is per instance and keyed on the socket address.** It uses `request.getRemoteAddr()`,
-  deliberately not `X-Forwarded-For` (which clients can forge), and `server.forward-headers-strategy=none` keeps Spring Boot from turning it on by itself on cloud platforms. Behind a reverse proxy that address is the
+  deliberately not `X-Forwarded-For` (which clients can forge), and `server.request.header.forwarded.strategy=none` keeps Spring Boot from turning it on by itself on cloud platforms. Behind a reverse proxy that address is the
   proxy's, so all clients would share one bucket, and several replicas multiply the limit. A shared store
   such as Redis and trusted-proxy handling are not implemented.
 - **Password policy is minimal:** 8 characters minimum. NIST SP 800-63B favours length over composition rules.
