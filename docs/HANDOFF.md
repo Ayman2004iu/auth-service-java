@@ -1,9 +1,21 @@
 # Session Handoff
 
-**Last updated**: 2026-12-24 (forwarded-header default fixed on `fix/forwarded-header-default`)
-**Branch**: `fix/forwarded-header-default`, cut from `main`. `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
-**Tests**: **78 backend tests** (`mvn clean verify`) and **31 web tests** (`cd web && npm test`) pass locally; web lint and build clean. The 3 Docker-gated Postgres tests were not run locally; CI runs them on every PR. The web portal still has no end-to-end tests.
+**Last updated**: 2026-12-24 (security headers, refresh token purge, new contributor issues)
+**Branch**: `fix/security-headers` (local, not pushed). `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
+**Tests**: on this branch **82 backend tests** (`mvn test`) and **31 web tests** (`cd web && npm test`) pass locally; web lint and build clean. The Docker-gated Postgres tests were not run locally; CI runs them on every PR. The web portal still has no end-to-end tests.
 **Current goal**: turn the project into a healthy open-source project (`docs/OPEN_SOURCE_LAUNCH.md`). Repo files, GitHub settings, branch protection, starter issues, CI, the Spring Boot upgrade, and four outside-contributor PRs are done. Remaining: PR #14, the Best Practices badge, the niche comparison, and the launch itself.
+
+---
+
+## Session 2026-12-24 (security headers, token purge, contributor issues)
+
+- **Deployed:** PR #65 is merged and both services are live on Render (free plan; the database expires 2027-01-23; merges do not auto-deploy).
+- **This branch:** the backend sends HSTS on every response (without `includeSubDomains`) and the portal sends frame, content-type, referrer and HSTS headers. Forwarded headers are still ignored. Check the headers again after deploying.
+- **`feat/purge-expired-refresh-tokens` (local, not pushed):** scheduled deletion of old refresh tokens for #62, with migration `V5`. `V5` and the delete query have not been run by CI on PostgreSQL yet.
+- **After merging both:** update the test count and test table in `README.md`.
+- **Issues:** #66 to #77 filed for contributors. #56 (harsh25519), #57 (Siddardha-CH) and #32 (Contributerr27, PR #48 needs changes) are assigned; do not write their code.
+- **Spring Boot:** open-source support for 3.5 is reported to have ended on 2026-06-30. Moving to Boot 4 needs a decision (D-012).
+- **Next:** open PRs for the local branches when the owner agrees, then deploy by hand.
 
 ---
 
@@ -11,7 +23,7 @@
 
 - **Fixed:** with `server.forward-headers-strategy` unset, Spring Boot turns header handling on by itself on detected cloud platforms (Kubernetes among them), so a forged `X-Forwarded-For` could pick its own rate-limit bucket. Now set to `none`; `ForwardedHeaderDefaultTest` covers it against the shipped `application.properties`.
 - **Tests:** `mvn clean verify` 79 pass. The Docker-gated Postgres tests and the web tests were not run locally (no web change).
-- **Side effect:** on those platforms behind a TLS proxy, the app no longer sees requests as HTTPS, so it stops sending HSTS itself.
+- **Side effect:** on those platforms behind a TLS proxy, the app no longer sees requests as HTTPS, so it stops sending HSTS itself. (Addressed on `fix/security-headers`.)
 - **Also today:** #56 and #57 assigned to contributors. PR #48 (ADR-008) still needs changes.
 - **Next:** open the PR for this branch, merge when CI is green.
 
