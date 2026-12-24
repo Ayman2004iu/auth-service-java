@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Deliberately not @Transactional: the purge has to open and commit its own transaction.
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:purge",
+        "app.refresh-token.ttl-ms=3600000",
         "app.refresh-token.purge-interval-ms=123456"
 })
 class RefreshTokenPurgeServiceTest {
@@ -26,18 +27,25 @@ class RefreshTokenPurgeServiceTest {
     @Autowired ScheduledTaskHolder scheduledTasks;
 
     @Test
-    void purgeExpired_deletesExpiredRows_andKeepsUnexpiredOnesEvenIfRevoked() {
-        Instant past = Instant.now().minusSeconds(60);
-        Instant future = Instant.now().plusSeconds(3600);
-        Long expired = save("expired", past, false);
-        Long expiredRevoked = save("expired-revoked", past, true);
-        Long active = save("active", future, false);
-        Long revoked = save("revoked", future, true);
+    void purgeExpired_deletesOnlyTokensExpiredForLongerThanOneLifetime_revokedOrNot() {
+        Instant now = Instant.now();
+        Duration lifetime = Duration.ofHours(1); // app.refresh-token.ttl-ms above
+        Instant longExpired = now.minus(lifetime).minusSeconds(60);
+        Instant expiredWithinLifetime = now.minus(lifetime).plusSeconds(60);
+        Instant unexpired = now.plus(lifetime);
+        Long old = save("old", longExpired, false);
+        Long oldRevoked = save("old-revoked", longExpired, true);
+        Long recent = save("recent", expiredWithinLifetime, false);
+        Long recentRevoked = save("recent-revoked", expiredWithinLifetime, true);
+        Long active = save("active", unexpired, false);
+        Long revoked = save("revoked", unexpired, true);
 
         purgeService.purgeExpired();
 
-        assertThat(repository.existsById(expired)).isFalse();
-        assertThat(repository.existsById(expiredRevoked)).isFalse();
+        assertThat(repository.existsById(old)).isFalse();
+        assertThat(repository.existsById(oldRevoked)).isFalse();
+        assertThat(repository.existsById(recent)).isTrue();
+        assertThat(repository.existsById(recentRevoked)).isTrue();
         assertThat(repository.existsById(active)).isTrue();
         assertThat(repository.existsById(revoked)).isTrue();
     }

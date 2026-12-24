@@ -85,16 +85,17 @@ one to keep it that way.
 
 ### Purging expired tokens
 
-`RefreshTokenPurgeService` deletes rows whose `expires_at` is in the past: 60 s after startup, then
-every `app.refresh-token.purge-interval-ms` (default 1 h). Revoked but unexpired rows are kept,
-because reuse detection recognises a replay by finding its row. Every instance runs the job; the
-delete is idempotent, so no lock is needed.
+`RefreshTokenPurgeService` deletes rows that have been expired for longer than one refresh-token
+lifetime (`expires_at < now - app.refresh-token.ttl-ms`, so 7 days past expiry by default): 60 s after
+startup, then every `app.refresh-token.purge-interval-ms` (default 1 h). Until then the row is kept,
+revoked or not, because reuse detection recognises a replay by finding its row: if a thief rotated a
+stolen token, the owner replaying it shortly after it expired still revokes the thief's tokens. Every
+instance runs the job; the delete is idempotent, so no lock is needed.
 
-**Trade-off:** once an expired token is purged it is unknown. Replaying it returns a plain 401 and no
-longer revokes the family, and logging out with it returns 401 instead of 204. This matters if a thief
-rotated a stolen token and the owner comes back only after the original expired: before the purge that
-replay revoked the thief's tokens. The purge also ends the table's use as a long-term audit trail; the
-reuse warning in the logs remains.
+**Trade-off:** once a token is purged it is unknown. Replaying it more than one lifetime after it
+expired returns a plain 401 and no longer revokes the family, and logging out with it returns 401
+instead of 204. The purge also ends the table's use as a long-term audit trail; the reuse warning in
+the logs remains.
 
 ### Concurrency guard (implemented)
 

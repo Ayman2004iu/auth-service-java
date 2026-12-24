@@ -125,7 +125,7 @@ Secrets and environment-specific values come from environment variables. Default
 | `app.jwt.expiration-ms` | `3600000` (1 h); `900000` (15 min) in `prod` | Access token lifetime. |
 | `app.refresh-token.ttl-ms` | `604800000` (7 days) | Refresh token lifetime. |
 | `app.refresh-token.reuse-grace-ms` | `10000` (10 s) | How long a just-rotated refresh token gets `409` instead of triggering reuse detection. `0` disables the window. |
-| `app.refresh-token.purge-interval-ms` | `3600000` (1 h) | How often expired refresh tokens are deleted; the first run is 60 s after startup. Must be greater than `0`. |
+| `app.refresh-token.purge-interval-ms` | `3600000` (1 h) | How often refresh tokens expired for longer than one `ttl-ms` are deleted; the first run is 60 s after startup. Must be greater than `0`. |
 | `server.forward-headers-strategy` | `none` | Forwarded headers are ignored. Changing it lets `X-Forwarded-For` choose the rate-limit key; see the security notes. |
 | `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | Comma-separated explicit origins. |
 | `app.ratelimit.login.capacity` / `.refill-period-seconds` | `10` / `600` | Login attempts per IP per window. |
