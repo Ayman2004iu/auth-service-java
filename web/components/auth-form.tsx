@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { loginSchema, signupSchema } from "@/lib/validation";
+import { safeNextPath } from "@/lib/safe-next-path";
 
 type Mode = "login" | "signup";
 
@@ -42,13 +43,6 @@ const COPY = {
     switchLabel: "Log in",
   },
 } as const;
-
-function safeNextPath(nextPath: string | undefined): string {
-  if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
-    return nextPath;
-  }
-  return "/account";
-}
 
 export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) {
   const router = useRouter();
