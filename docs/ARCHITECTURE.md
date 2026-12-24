@@ -96,6 +96,10 @@ Single table: `user`
 - `created_at` (TIMESTAMP, auto-generated)
 - `updated_at` (TIMESTAMP, auto-updated)
 
+Table `refresh_tokens` (ADR-005): `token` (SHA-256 hash, unique), `user_id` (references `users`),
+`expires_at` (indexed), `created_at`, `revoked_at`, `rotated_at`, `version`. A scheduled job deletes
+expired rows; revoked but unexpired rows are kept for reuse detection.
+
 H2 in-memory; schema auto-created on startup via Hibernate DDL-auto = update.
 
 ## Security Model

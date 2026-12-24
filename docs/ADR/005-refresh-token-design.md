@@ -81,7 +81,20 @@ one to keep it that way.
 
 ### Revocation model
 
-`revokedAt` is a nullable timestamp. Revoked = `revokedAt IS NOT NULL`. Tokens are never deleted (supports audit trail). `POST /auth/logout` sets `revokedAt`; idempotent on already-revoked tokens (returns 204).
+`revokedAt` is a nullable timestamp. Revoked = `revokedAt IS NOT NULL`. `POST /auth/logout` sets `revokedAt`; idempotent on already-revoked tokens (returns 204).
+
+### Purging expired tokens
+
+`RefreshTokenPurgeService` deletes rows whose `expires_at` is in the past: 60 s after startup, then
+every `app.refresh-token.purge-interval-ms` (default 1 h). Revoked but unexpired rows are kept,
+because reuse detection recognises a replay by finding its row. Every instance runs the job; the
+delete is idempotent, so no lock is needed.
+
+**Trade-off:** once an expired token is purged it is unknown. Replaying it returns a plain 401 and no
+longer revokes the family, and logging out with it returns 401 instead of 204. This matters if a thief
+rotated a stolen token and the owner comes back only after the original expired: before the purge that
+replay revoked the thief's tokens. The purge also ends the table's use as a long-term audit trail; the
+reuse warning in the logs remains.
 
 ### Concurrency guard (implemented)
 
@@ -93,7 +106,7 @@ commit — the loser fails with an optimistic-lock exception, mapped to 409 by `
 
 ## Database
 
-`V2__create_refresh_tokens_table.sql` adds the `refresh_tokens` table in PostgreSQL. Dev/test continues to use H2 + `ddl-auto=update` (Flyway disabled). The `created_at` column has no DB default — set by `@PrePersist`, matching V1 `users.created_at`.
+`V2__create_refresh_tokens_table.sql` adds the `refresh_tokens` table in PostgreSQL. Dev/test continues to use H2 + `ddl-auto=update` (Flyway disabled). The `created_at` column has no DB default — set by `@PrePersist`, matching V1 `users.created_at`. `V5__add_expires_at_index_to_refresh_tokens.sql` indexes `expires_at` for the purge.
 
 ## Access token TTL note
 
