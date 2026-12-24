@@ -1,7 +1,7 @@
 # Session Handoff
 
-**Last updated**: 2026-12-24 (Spring Boot 4.2.1 on `chore/spring-boot-4`; public page on `docs/public-page`; `main` deployed)
-**Branch**: `chore/spring-boot-4` (local until pushed). `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
+**Last updated**: 2026-12-24 (Spring Boot 4.2.1 and the public page merged; v0.1.0 released)
+**Branch**: `main`. `Java auth open source growth.md` is the user's private research note, **untracked on purpose, never stage it**.
 **Tests**: **84 backend tests** (`mvn test`) and **42 web tests** (`cd web && npm test`) pass locally; web lint and build clean. The Docker-gated Postgres tests were not run locally; CI runs them. The web portal still has no end-to-end tests.
 **Current goal**: turn the project into a healthy open-source project (`docs/OPEN_SOURCE_LAUNCH.md`). Repo files, GitHub settings, branch protection, starter issues, CI, the Spring Boot upgrade, and four outside-contributor PRs are done. Remaining: PR #14, the Best Practices badge, the niche comparison, and the launch itself.
 
@@ -13,9 +13,10 @@
 - **Added:** the backend sends HSTS on every response (without `includeSubDomains`) and the portal sends frame, content-type, referrer and HSTS headers. Forwarded headers are still ignored. The portal also has a small hardening of the post-login redirect.
 - **Also added:** scheduled deletion of old refresh tokens (#62), with migration `V5`. CI applies `V5` on PostgreSQL but does not run the delete query there.
 - **Issues:** #66 to #77 filed for contributors. #56 (harsh25519), #57 (Siddardha-CH) and #32 (Contributerr27, PR #48 needs changes) are assigned; do not write their code.
-- **Spring Boot:** upgraded to 4.2.1 on `chore/spring-boot-4` (D-013). The Testcontainers test and the Docker image build have not run on it yet. Before deploying it, make sure `SERVER_FORWARD_HEADERS_STRATEGY` is not set on the host; the property was renamed.
+- **Spring Boot:** upgraded to 4.2.1 (D-013, PR #78); CI passed, including Postgres. The Docker image build has not been run. Before deploying it, make sure `SERVER_FORWARD_HEADERS_STRATEGY` is not set on the host; the property was renamed.
 - **Deployed:** both services were deployed by hand from `main` at `8dd7a81`; the new headers were confirmed live.
-- **Next:** open PRs for the two local branches; after the upgrade is merged, publish release v0.1.0 (notes in `CHANGELOG.md` on `docs/public-page`), then set Pages to "GitHub Actions" and set the repository homepage.
+- **Released:** public page https://tirth6851.github.io/auth-service-java/ (PR #79), release v0.1.0, repository homepage set.
+- **Next:** deploy Boot 4 by hand when wanted and watch the first Docker build; submit the sitemap in Google Search Console (owner); review contributor PRs; act on the Render database before it expires on 2027-01-23. Do not promote the project before #32 is fixed.
 
 ---
 
