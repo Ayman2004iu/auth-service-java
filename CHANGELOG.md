@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (draft, not yet released)
+## 0.1.0 (2026-12-24)
 
 First tagged release of the self-hostable authentication service. **Unaudited:** it has not had an
 independent security review.
