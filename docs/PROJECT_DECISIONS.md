@@ -148,5 +148,6 @@ Record of every significant architectural or engineering decision made during de
 - **Versions:** Spring Framework 7.1, Spring Security 7.2, Hibernate 7.4, Tomcat 11.0, Flyway 12.11, H2 2.5.
 **Behaviour changes** (old and new jars compared): content after a JSON request body now gets 400 (was accepted); response fields are in alphabetical order; `/actuator/health` adds `"groups":["liveness","readiness"]`; error responses send `Content-Length` instead of chunked encoding; the H2 console redirect (`dev`) is relative.
 **Verification:** `mvn test` 84/84. On PostgreSQL 16.16 (embedded, no Docker): a fresh database got V1–V5 and passed schema validation; a database created by the 3.5.16 jar validated at version 5 and its users and tokens still worked; the three tests of `PostgresFlywayIntegrationTest` passed against it through a temporary copy.
-**Not verified:** the Testcontainers run itself and the Docker image build (no Docker), and running on a Java 17 runtime (all classes in the jar are Java 17 or older, but it was run on JDK 24).
+With Temurin 17 and Maven 3.8.8 (the versions the Dockerfile uses), `dependency:go-offline`, `package` and `mvn verify` (84/84) succeed, and the jar starts with the `prod` profile and serves signup, `/auth/me` and refresh.
+**Not verified:** the Testcontainers run itself and the Docker image build (no Docker).
 **Known leftovers:** `TestRestTemplate` and `@AutoConfigureTestRestTemplate` are deprecated for removal in 4.2; moving `PostgresFlywayIntegrationTest` to `RestTestClient` is a separate change.
