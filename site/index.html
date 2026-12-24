@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>auth-service-java: self-hostable Java authentication service</title>
+  <meta name="description" content="Self-hostable email and password authentication in Java: short-lived access tokens and rotating refresh tokens with reuse detection. MIT licensed, unaudited.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://tirth6851.github.io/auth-service-java/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="auth-service-java: self-hostable Java authentication service">
+  <meta property="og:description" content="Email and password authentication you run yourself, with rotating refresh tokens and reuse detection. MIT licensed, unaudited.">
+  <meta property="og:url" content="https://tirth6851.github.io/auth-service-java/">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header>
+    <h1>auth-service-java</h1>
+    <p class="lead">A small, readable authentication service in Java that you host yourself: email and password signup and login, short-lived access tokens (JWT), rotating refresh tokens with reuse detection, and per-IP rate limiting on signup and login.</p>
+    <p class="notice"><strong>Unaudited.</strong> This project has not had an independent security review. Read the code and the <a href="#limits">limits</a> before putting real users on it.</p>
+    <p><a class="button" href="https://github.com/tirth6851/auth-service-java">View the source on GitHub</a></p>
+    <nav aria-label="On this page">
+      <ul>
+        <li><a href="#what">What it is</a></li>
+        <li><a href="#who">Who it is for</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#rotation">Refresh tokens</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#limits">Limits</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section aria-labelledby="what">
+      <h2 id="what">What it is</h2>
+      <p>A Spring Boot service written for Java 17, with a small HTTP API:</p>
+      <section class="scroll" aria-label="API endpoints" tabindex="0">
+        <table>
+          <thead>
+            <tr><th scope="col">Endpoint</th><th scope="col">What it does</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><code>POST /auth/signup</code></th><td>Creates an account and returns an access token and a refresh token</td></tr>
+            <tr><th scope="row"><code>POST /auth/login</code></th><td>Checks the password and returns a new token pair</td></tr>
+            <tr><th scope="row"><code>POST /auth/refresh</code></th><td>Exchanges a refresh token for a new pair</td></tr>
+            <tr><th scope="row"><code>POST /auth/logout</code></th><td>Revokes a refresh token</td></tr>
+            <tr><th scope="row"><code>GET /auth/me</code></th><td>Returns the current user; needs an access token</td></tr>
+            <tr><th scope="row"><code>GET /actuator/health</code></th><td>Health check</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <ul>
+        <li>Passwords are hashed with BCrypt.</li>
+        <li>Login gives the same <code>401</code> response for an unknown email and a wrong password.</li>
+        <li>Signup and login each allow 10 attempts per 10 minutes per IP address by default, then answer <code>429</code> with a <code>Retry-After</code> header.</li>
+        <li>Data lives in an in-memory H2 database by default, or in PostgreSQL with Flyway migrations under the <code>prod</code> profile.</li>
+        <li>A Next.js web portal is included in the <a href="https://github.com/tirth6851/auth-service-java/tree/main/web"><code>web/</code> folder</a>. It is optional.</li>
+        <li>The licence is <a href="https://github.com/tirth6851/auth-service-java/blob/main/LICENSE">MIT</a>.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="who">
+      <h2 id="who">Who it is for</h2>
+      <ul>
+        <li>Developers who want to run email and password authentication for their own app and be able to read the code that does it.</li>
+        <li>People learning how access tokens, refresh-token rotation and reuse detection fit together in a working service.</li>
+      </ul>
+      <p>It does not have social login, single sign-on, multi-factor authentication, roles, password reset or email verification. If you need any of those today, this is not the right fit.</p>
+    </section>
+
+    <section aria-labelledby="quick-start">
+      <h2 id="quick-start">Quick start</h2>
+
+      <h3>Run it with Maven</h3>
+      <p>You need JDK 17 or newer and Maven 3.8 or newer. No database setup: data is kept in memory and is lost when the service stops.</p>
+      <pre tabindex="0" aria-label="Commands to run with Maven"><code>git clone https://github.com/tirth6851/auth-service-java.git
+cd auth-service-java
+
+# any string of 32 or more characters works for local development
+export JWT_SECRET="dev-secret-minimum-32-characters-1234"
+mvn spring-boot:run</code></pre>
+      <p>The service listens on <code>http://localhost:8080</code>, with API docs at <code>/swagger-ui.html</code>. In PowerShell, set the variable with <code>$env:JWT_SECRET="..."</code>.</p>
+
+      <h3>Try it</h3>
+      <pre tabindex="0" aria-label="Example requests"><code># sign up; the response holds "token" and "refreshToken"
+curl -X POST http://localhost:8080/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"email":"alice@example.com","password":"str0ngPassw0rd!"}'
+
+# call a protected endpoint
+curl http://localhost:8080/auth/me \
+  -H "Authorization: Bearer &lt;token&gt;"
+
+# get a new token pair
+curl -X POST http://localhost:8080/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refreshToken":"&lt;refreshToken&gt;"}'</code></pre>
+
+      <h3>Run it with Docker Compose and PostgreSQL</h3>
+      <pre tabindex="0" aria-label="Commands to run with Docker Compose"><code>cp .env.example .env
+# edit .env: replace JWT_SECRET (try: openssl rand -base64 48)
+docker compose up --build</code></pre>
+      <p>You must replace the example <code>JWT_SECRET</code>; the service refuses to start with the placeholder. The Compose file also publishes PostgreSQL on port 5432 with a default password, so change the password and remove that port mapping before using it on any shared or public host.</p>
+      <p>For hosting, see the <a href="https://github.com/tirth6851/auth-service-java/blob/main/docs/DEPLOYMENT.md">deployment notes</a>.</p>
+    </section>
+
+    <section aria-labelledby="rotation">
+      <h2 id="rotation">How refresh-token rotation and reuse detection work</h2>
+      <p>An access token is short-lived: 1 hour by default and 15 minutes under the <code>prod</code> profile. A refresh token is a random UUID that lasts 7 days. The server stores only its SHA-256 hash.</p>
+      <ol>
+        <li>Signup or login gives the client an access token and a refresh token.</li>
+        <li>The client sends the refresh token to <code>/auth/refresh</code>. The server revokes it and returns a new pair. Each refresh token works once.</li>
+        <li>If that used token shows up again within 10 seconds, the server answers <code>409</code>, issues nothing and revokes nothing. This covers parallel requests from one client.</li>
+        <li>If it shows up again after that, the server treats it as possibly stolen: it answers <code>401</code> and revokes all of that user's active refresh tokens, on every device.</li>
+        <li>Sending a logged-out token to <code>/auth/refresh</code> does the same, with no 10-second window.</li>
+      </ol>
+      <p>If two requests try to rotate the same token at the same moment, a version check in the database lets only one succeed; the other gets <code>409</code>.</p>
+      <p>What this does not do:</p>
+      <ul>
+        <li>It notices theft only when an old token is presented again. Until then, whoever holds the newest token can keep refreshing.</li>
+        <li>There is no maximum session age: every refresh issues a token good for another 7 days.</li>
+        <li>It does not cancel access tokens already issued. They work until they expire.</li>
+        <li>Rows that have been expired for one more full token lifetime are deleted. A replay after that is simply rejected.</li>
+      </ul>
+      <p>The reasoning is recorded in <a href="https://github.com/tirth6851/auth-service-java/blob/main/docs/ADR/005-refresh-token-design.md">ADR-005</a>.</p>
+    </section>
+
+    <section aria-labelledby="faq">
+      <h2 id="faq">FAQ</h2>
+
+      <h3>Has it had a security audit?</h3>
+      <p>No. Review it yourself before trusting it with real users.</p>
+
+      <h3>Does logout cut off access immediately?</h3>
+      <p>No. Logout revokes the refresh token. An access token that was already issued keeps working until it expires.</p>
+
+      <h3>Why did a refresh return 409?</h3>
+      <p>Another request rotated the same token a moment earlier. The session is still alive: use the token pair that the other request received.</p>
+
+      <h3>Why was a user signed out everywhere?</h3>
+      <p>Most likely an old or logged-out refresh token was sent to <code>/auth/refresh</code>. A common cause is a client that does not save the new refresh token after each refresh.</p>
+
+      <h3>Why do many users hit the rate limit at once?</h3>
+      <p>The limit is keyed on the address that connects to the service, and forwarded headers such as <code>X-Forwarded-For</code> are ignored because a client can forge them. Behind a reverse proxy, everyone shares the proxy's address. The included web portal calls the service from its own server, so its users share one limit too.</p>
+
+      <h3>Can my other services verify the access tokens?</h3>
+      <p>Tokens are signed with one shared secret, <code>JWT_SECRET</code>. A service that has the secret can verify tokens, and can also create valid ones. Share it only with services you would trust to do that.</p>
+
+      <h3>Do I need the web portal?</h3>
+      <p>No. The service is a plain HTTP API. The portal covers signup, login and logout; its password and session pages are placeholders.</p>
+
+      <h3>How do I report a security problem?</h3>
+      <p>Privately, not in a public issue. Use <a href="https://github.com/tirth6851/auth-service-java/security/advisories/new">GitHub's private vulnerability report</a> or follow the <a href="https://github.com/tirth6851/auth-service-java/blob/main/SECURITY.md">security policy</a>.</p>
+    </section>
+
+    <section aria-labelledby="limits">
+      <h2 id="limits">Limits</h2>
+      <ul>
+        <li><strong>Unaudited.</strong> No independent security review.</li>
+        <li><strong>One shared signing secret.</strong> Anyone who has <code>JWT_SECRET</code> can forge access tokens.</li>
+        <li><strong>Access tokens cannot be revoked</strong> before they expire.</li>
+        <li><strong>No TLS in the application.</strong> Put it behind a proxy or load balancer that provides HTTPS.</li>
+        <li><strong>Basic rate limiting.</strong> It covers signup and login only, not refresh. Counters are held in memory per instance, so they reset on restart, and several replicas multiply the limit.</li>
+        <li><strong>Registered emails can be discovered:</strong> signup answers <code>409</code> when an email is already taken.</li>
+        <li><strong>Minimal password rule:</strong> at least 8 characters. There is no account lockout.</li>
+        <li><strong>Missing:</strong> password reset, password change, email verification, account deletion, multi-factor authentication, social login, roles, a session list and audit logging.</li>
+        <li><strong>No tagged release yet.</strong> Only the <code>main</code> branch receives security fixes.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <ul>
+      <li><a href="https://github.com/tirth6851/auth-service-java">Repository</a></li>
+      <li><a href="https://github.com/tirth6851/auth-service-java/blob/main/docs/API_CONTRACT.md">API reference</a></li>
+      <li><a href="https://github.com/tirth6851/auth-service-java/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/tirth6851/auth-service-java/blob/main/CONTRIBUTING.md">Contributing</a></li>
+      <li><a href="https://github.com/tirth6851/auth-service-java/discussions">Discussions</a></li>
+    </ul>
+    <p>MIT licensed. This page uses no scripts, cookies or trackers of its own.</p>
+  </footer>
+</body>
+</html>

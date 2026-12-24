@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tirth6851.github.io/auth-service-java/sitemap.xml
