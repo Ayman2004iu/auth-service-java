@@ -1,282 +1,343 @@
 # Environments & Configuration
 
-## Configuration Hierarchy
+## 1. Configuration Hierarchy
 
 Properties are loaded in this order (later overrides earlier):
 
-1. `application.properties` (default, bundled)
-2. `application-{profile}.properties` (environment-specific, bundled)
-3. Environment variables (highest priority, injected at runtime)
+1. `application.properties` (default, bundled).
+2. `application-{profile}.properties` (environment-specific, bundled, e.g., `dev`, `prod`).
+3. Environment variables (highest priority, injected at runtime).
 
-Active profile is controlled by `SPRING_PROFILES_ACTIVE` env var.
+The active profile is controlled by `SPRING_PROFILES_ACTIVE` (or `--spring.profiles.active`).
 
 ---
 
-## Local Development
+## 2. Local Development
 
-**Profile:** default (no profile suffix)
+**Profile:** `default` (no profile suffix) or `dev`.
 
-**`application.properties`:**
+### `application.properties`
+
 ```properties
-# Server
+spring.application.name=auth-platform
 server.port=8080
 
-# Database
+# Ignore forwarded headers
+server.request.header.forwarded.strategy=none
+
+# H2 Database
 spring.datasource.url=jdbc:h2:mem:authdb
 spring.datasource.driver-class-name=org.h2.Driver
 spring.datasource.username=sa
 spring.datasource.password=
 
-# JPA
+# JPA - dev uses ddl-auto, not Flyway migrations
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=false
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect
+spring.flyway.enabled=false
 
-# H2 Console (dev only)
-spring.h2.console.enabled=true
-spring.h2.console.path=/h2-console
+# H2 Console (disabled by default; enable via dev profile)
+spring.h2.console.enabled=false
 
-# JWT (DEMO ONLY - NEVER USE IN PRODUCTION)
-app.jwt.secret=this-is-a-demo-secret-minimum-32-characters-long-12345
+# JWT - HS256 requires >=32 char secret
+app.jwt.secret=${JWT_SECRET}
 app.jwt.expiration-ms=3600000
 
-# Logging
-logging.level.root=INFO
-logging.level.com.authplatform=DEBUG
+# Refresh token & rate limiting defaults
+app.refresh-token.ttl-ms=604800000
+app.refresh-token.reuse-grace-ms=10000
+app.refresh-token.purge-interval-ms=3600000
+app.cors.allowed-origins=http://localhost:3000,http://localhost:5173
+spring.jackson.datatype.datetime.write-dates-as-timestamps=false
+
+app.ratelimit.login.capacity=10
+app.ratelimit.login.refill-period-seconds=600
+app.ratelimit.signup.capacity=10
+app.ratelimit.signup.refill-period-seconds=600
+
+# Actuator - Health check endpoint
+management.endpoints.web.exposure.include=health
+management.endpoint.health.show-details=when-authorized
 ```
 
-**Startup:**
+### `application-dev.properties`
+
+```properties
+spring.h2.console.enabled=true
+spring.h2.console.path=/h2-console
+```
+
+### Startup
+
 ```bash
+export JWT_SECRET="dev-secret-minimum-32-characters-1234"
+
 mvn spring-boot:run
-# or
+
+# Or
 java -jar target/auth-platform-0.0.1-SNAPSHOT.jar
 ```
 
-**Access:**
-- API: http://localhost:8080
-- H2 Console: http://localhost:8080/h2-console
-- H2 JDBC URL: `jdbc:h2:mem:authdb`
-- H2 User: `sa` (no password)
+### Access
+
+| Resource | URL |
+|---|---|
+| API | `http://localhost:8080` |
+| H2 Console (when dev profile is active) | `http://localhost:8080/h2-console` |
+
+**H2 Database Credentials:**
+
+- JDBC URL: `jdbc:h2:mem:authdb`
+- Username: `sa`
+- Password: Empty (no password).
 
 ---
 
-## Testing (CI/CD)
+## 3. Testing (CI/CD)
 
-**Profile:** test
+No `application-test.properties` file exists in `src/main/resources`.
 
-**Environment variables:**
+Check `src/test/resources` for any test-specific overrides.
+
+### Run Tests
+
 ```bash
-SPRING_PROFILES_ACTIVE=test
-APP_JWT_SECRET=test-secret-minimum-32-characters-long-123456789012
-```
+export JWT_SECRET="test-secret-minimum-32-characters-1234"
 
-**`application-test.properties`:**
-```properties
-server.port=8080
-
-# H2 in-memory
-spring.datasource.url=jdbc:h2:mem:testdb;MODE=MySQL
-spring.datasource.driver-class-name=org.h2.Driver
-spring.datasource.username=sa
-spring.datasource.password=
-
-# JPA
-spring.jpa.hibernate.ddl-auto=create-drop
-spring.jpa.show-sql=false
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect
-
-# H2 Console disabled in test
-spring.h2.console.enabled=false
-
-# Logging
-logging.level.root=WARN
-logging.level.com.authplatform=INFO
-```
-
-**Run:**
-```bash
 mvn test
 ```
 
-Database is created fresh for each test suite and dropped after (`create-drop`).
-
 ---
 
-## Production
+## 4. Production
 
-**Profile:** prod
+**Profile:** `prod`.
 
-**Environment variables:**
+### Environment Variables
+
 ```bash
 SPRING_PROFILES_ACTIVE=prod
-APP_JWT_SECRET=<strong-random-secret-min-32-chars-from-vault>
-SPRING_DATASOURCE_URL=<persistent-database-url>
-SPRING_DATASOURCE_USERNAME=<db-user>
-SPRING_DATASOURCE_PASSWORD=<db-password>
+JWT_SECRET=<strong-random-secret-min-32-chars>
+
+POSTGRES_JDBC_URL=jdbc:postgresql://<host>:5432/<db>
+POSTGRES_USER=<db-user>
+POSTGRES_PASSWORD=<db-password>
 ```
 
-**`application-prod.properties`:**
+### `application-prod.properties`
+
 ```properties
-# Server
+spring.application.name=auth-platform
 server.port=8080
 
-# Database (use persistent DB, NOT H2)
-# Injected via environment variables:
-# spring.datasource.url=<SPRING_DATASOURCE_URL>
-# spring.datasource.username=<SPRING_DATASOURCE_USERNAME>
-# spring.datasource.password=<SPRING_DATASOURCE_PASSWORD>
-spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
-# or org.postgresql.Driver for PostgreSQL
+# OpenAPI / Swagger - disabled in production
+springdoc.api-docs.enabled=false
+springdoc.swagger-ui.enabled=false
 
-# JPA
+# PostgreSQL Database
+spring.datasource.url=${POSTGRES_JDBC_URL}
+spring.datasource.driver-class-name=org.postgresql.Driver
+spring.datasource.username=${POSTGRES_USER}
+spring.datasource.password=${POSTGRES_PASSWORD}
+
+# HikariCP
+spring.datasource.hikari.maximum-pool-size=${HIKARI_MAX_POOL_SIZE:5}
+spring.datasource.hikari.connection-timeout=${HIKARI_CONNECTION_TIMEOUT_MS:20000}
+spring.datasource.hikari.max-lifetime=${HIKARI_MAX_LIFETIME_MS:1500000}
+
+# JPA & Flyway
 spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=false
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQL8Dialect
+spring.flyway.enabled=true
+spring.flyway.locations=classpath:db/migration
 
-# JWT (INJECTED FROM ENVIRONMENT)
-# app.jwt.secret=<APP_JWT_SECRET>
-app.jwt.expiration-ms=3600000
+# JWT
+app.jwt.secret=${JWT_SECRET}
+app.jwt.expiration-ms=900000
 
-# Logging
-logging.level.root=WARN
-logging.level.com.authplatform=INFO
-
-# Disable H2 console
-spring.h2.console.enabled=false
+# Actuator - Health check endpoint
+management.endpoints.web.exposure.include=health
+management.endpoint.health.show-details=when-authorized
 ```
 
-**Startup:**
+### Startup
+
 ```bash
-java -jar auth-platform-0.0.1-SNAPSHOT.jar \
-  --spring.profiles.active=prod \
-  --spring.datasource.url=$SPRING_DATASOURCE_URL \
-  --spring.datasource.username=$SPRING_DATASOURCE_USERNAME \
-  --spring.datasource.password=$SPRING_DATASOURCE_PASSWORD \
-  --app.jwt.secret=$APP_JWT_SECRET
+java -jar auth-platform-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 ```
 
-**Assumptions:**
-- Reverse proxy (nginx) enforces HTTPS and handles SSL/TLS termination
-- Secrets managed by HashiCorp Vault, AWS Secrets Manager, or equivalent
-- Persistent database: MySQL, PostgreSQL, or managed cloud service
-- No H2 in production (in-memory, resets on restart)
-- Horizontal scaling: stateless app, any instance can validate JWT
+### Production Assumptions
 
-### Production HikariCP Connection Pool
-
-The `prod` profile uses a conservative database connection pool. These three settings
-are configurable through environment variables; the defaults apply when an override
-is not supplied.
-
-| Property | Environment variable | Default | Purpose |
-|----------|----------------------|---------|---------|
-| `spring.datasource.hikari.maximum-pool-size` | `HIKARI_MAX_POOL_SIZE` | `5` | Maximum connections per application instance |
-| `spring.datasource.hikari.connection-timeout` | `HIKARI_CONNECTION_TIMEOUT_MS` | `20000` ms (20 s) | Maximum wait to acquire a connection |
-| `spring.datasource.hikari.max-lifetime` | `HIKARI_MAX_LIFETIME_MS` | `1500000` ms (25 min) | Maximum lifetime of a pooled connection |
-
-Tune the pool size based on query load, PostgreSQL's connection budget, and the number
-of application instances. Set max lifetime below database or proxy connection limits.
-These overrides only apply when the `prod` profile is active.
+- **Reverse Proxy:** Nginx enforces HTTPS and handles SSL/TLS termination.
+- **Secrets Management:** Secrets are managed through HashiCorp Vault, AWS Secrets Manager, or an equivalent solution.
+- **Database:** Persistent PostgreSQL database or managed PostgreSQL service.
+- **H2:** Not used in production.
+- **Horizontal Scaling:** The application is stateless, allowing any instance to validate JWTs.
 
 ---
 
-## Configuration Reference
+## 5. Production HikariCP Connection Pool
+
+The `prod` profile uses a conservative database connection pool.
+
+These three settings are configurable through environment variables. Defaults apply when an override is not supplied.
+
+| Property | Environment Variable | Default | Purpose |
+|---|---|---|---|
+| `spring.datasource.hikari.maximum-pool-size` | `HIKARI_MAX_POOL_SIZE` | `5` | Maximum connections per application instance. |
+| `spring.datasource.hikari.connection-timeout` | `HIKARI_CONNECTION_TIMEOUT_MS` | `20000 ms (20 s)` | Maximum wait to acquire a connection. |
+| `spring.datasource.hikari.max-lifetime` | `HIKARI_MAX_LIFETIME_MS` | `1500000 ms (25 min)` | Maximum lifetime of a pooled connection. |
+
+### Pool Tuning Guidelines
+
+- Tune the pool size based on query load, PostgreSQL's connection budget, and the number of application instances.
+- Set `max-lifetime` below database or proxy connection limits.
+- These overrides only apply when the `prod` profile is active.
+
+---
+
+## 6. Configuration Reference
 
 ### Core Properties
 
 | Property | Default | Type | Description |
-|----------|---------|------|-------------|
-| `server.port` | 8080 | int | HTTP port |
-| `server.request.header.forwarded.strategy` | none | string | Ignore `X-Forwarded-*` headers. Keep it `none` until trusted-proxy handling exists (#32). Was `server.forward-headers-strategy` before Boot 4.2; remove any override of the old name (including `SERVER_FORWARD_HEADERS_STRATEGY`), because startup fails when both are set |
-| `app.jwt.secret` | (required) | string | HMAC secret, min 32 chars |
-| `app.jwt.expiration-ms` | 3600000 | long | Token TTL in milliseconds |
-| `app.refresh-token.purge-interval-ms` | 3600000 | long | Delay between runs of the job that deletes refresh tokens expired for longer than one `app.refresh-token.ttl-ms`, in milliseconds. Must be greater than 0. The first run is 60 s after startup |
-| `spring.jpa.hibernate.ddl-auto` | update | string | DDL: `create-drop` (test), `update` (dev), `validate` (prod) |
+|---|---|---|---|
+| `spring.application.name` | `auth-platform` | string | Application name. |
+| `server.port` | `8080` | int | HTTP port. |
+| `server.request.header.forwarded.strategy` | `none` | string | Ignore `X-Forwarded-*` headers. Keep it `none` until trusted-proxy handling exists (#32). Was `server.forward-headers-strategy` before Boot 4.2; remove any override of the old name (including `SERVER_FORWARD_HEADERS_STRATEGY`), because startup fails when both are set. |
+| `app.jwt.secret` | `${JWT_SECRET}` | string | HS256 secret, minimum 32 characters. |
+| `app.jwt.expiration-ms` | `3600000` (900000 in prod) | long | Access token TTL in milliseconds. |
+| `app.refresh-token.ttl-ms` | `604800000` | long | Refresh token TTL in milliseconds (7 days). Defined in `application.properties`. |
+| `app.refresh-token.reuse-grace-ms` | `10000` | long | Grace window for rotated refresh token replays. |
+| `app.refresh-token.purge-interval-ms` | `3600000` | long | Delay between runs of the job that deletes refresh tokens expired for longer than one `app.refresh-token.ttl-ms`, in milliseconds. First run is 60 seconds after startup. |
+| `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | string | Comma-separated allowed CORS origins. |
+| `app.ratelimit.login.capacity` | `10` | int | Login rate-limit bucket capacity. |
+| `app.ratelimit.login.refill-period-seconds` | `600` | int | Login rate-limit refill window in seconds. |
+| `app.ratelimit.signup.capacity` | `10` | int | Signup rate-limit bucket capacity. |
+| `app.ratelimit.signup.refill-period-seconds` | `600` | int | Signup rate-limit refill window in seconds. |
+| `spring.jpa.hibernate.ddl-auto` | `update` (validate in prod) | string | Schema handling mode. |
+| `spring.flyway.enabled` | `false` (`true` in prod) | boolean | Flyway migration execution. |
 
-### Database Properties (Injected)
+**Forwarded Headers Note:**
 
-| Property | Example | Type | Description |
-|----------|---------|------|-------------|
-| `spring.datasource.url` | jdbc:mysql://localhost:3306/authdb | string | JDBC connection URL |
-| `spring.datasource.username` | root | string | DB user |
-| `spring.datasource.password` | password | string | DB password |
-| `spring.datasource.driver-class-name` | com.mysql.cj.jdbc.Driver | string | JDBC driver |
+The configuration uses `server.request.header.forwarded.strategy`.
+
+The previous property name was `server.forward-headers-strategy` before Boot 4.2. Remove any override of the old name, including `SERVER_FORWARD_HEADERS_STRATEGY`, because startup fails when both are set.
+
+### Database & API Documentation Properties
+
+| Property | Default / Production | Type | Description |
+|---|---|---|---|
+| `spring.datasource.url` | `jdbc:h2:mem:authdb` / `${POSTGRES_JDBC_URL}` | string | JDBC connection URL. |
+| `spring.datasource.driver-class-name` | `org.h2.Driver` / `org.postgresql.Driver` | string | JDBC driver class. |
+| `spring.datasource.username` | `sa` / `${POSTGRES_USER}` | string | Database username. |
+| `spring.datasource.password` | Empty / `${POSTGRES_PASSWORD}` | string | Database password. |
+| `springdoc.api-docs.enabled` | Default / `false` (prod) | boolean | OpenAPI specification exposure. |
+| `springdoc.swagger-ui.enabled` | Default / `false` (prod) | boolean | Swagger UI exposure. |
 
 ---
 
-## Secret Management
+## 7. Secret Management
 
 ### Development
-- Store dummy secret in `application.properties` (never use in prod)
-- Example: `app.jwt.secret=demo-secret-this-is-not-secure-123456789012345`
+
+- Provide a value of at least 32 characters through `JWT_SECRET`.
+- Never use production secrets locally.
 
 ### Production
-- **Never** commit real secrets to git
-- Store in HashiCorp Vault, AWS Secrets Manager, or similar
-- Inject at runtime via environment variables
-- Rotate secrets periodically (update Vault, restart app)
 
-### Example Vault Injection (HashiCorp)
+- Never commit real secrets to Git.
+- Store secrets in HashiCorp Vault, AWS Secrets Manager, or a similar service.
+- Inject secrets at runtime through environment variables.
+- Rotate secrets periodically by updating Vault and restarting the application.
+
+### Example: Vault Injection (HashiCorp)
+
+Retrieve the production secret:
+
 ```bash
 vault kv get secret/auth-platform/prod
-# Returns: key=APP_JWT_SECRET, value=<actual-secret>
+```
 
-export APP_JWT_SECRET=$(vault kv get -field=APP_JWT_SECRET secret/auth-platform/prod)
+Example output:
+
+```text
+key=JWT_SECRET, value=<actual-secret>
+```
+
+Export the secret and start the application:
+
+```bash
+export JWT_SECRET=$(vault kv get -field=JWT_SECRET secret/auth-platform/prod)
+
 java -jar auth-platform.jar
 ```
 
 ---
 
-## Database Migration
+## 8. Database Migration
 
-**Local/Test:**
-- DDL auto-managed: `spring.jpa.hibernate.ddl-auto=create-drop` or `update`
-- No manual migrations needed
+### Default / Development
 
-**Production:**
-- Use Flyway or Liquibase for versioned schema migrations
-- Set `spring.jpa.hibernate.ddl-auto=validate` (no auto-changes)
-- Run migrations before deploying new code
+```properties
+spring.flyway.enabled=false
+spring.jpa.hibernate.ddl-auto=update
+```
 
----
+### Production
 
-## Deployment Assumptions
+```properties
+spring.flyway.enabled=true
+spring.flyway.locations=classpath:db/migration
+spring.jpa.hibernate.ddl-auto=validate
+```
 
-1. **Container**: Docker/K8s or VM-based deployment
-2. **Reverse proxy**: nginx/HAProxy terminates HTTPS
-3. **Load balancer**: directs traffic to multiple app instances
-4. **Logging**: centralized (ELK, CloudWatch, DataDog)
-5. **Monitoring**: health checks at `/actuator/health` (add spring-boot-starter-actuator if needed)
-6. **Database**: managed service (RDS, Cloud SQL, Azure Database)
+**Important:** Run database migrations before deploying new application code.
 
 ---
 
-## Actuator Configuration
+## 9. Deployment Assumptions
 
-Spring Boot Actuator is enabled in all profiles (dev, test, prod).
+| Component | Deployment Approach |
+|---|---|
+| Container | Docker/Kubernetes or VM-based deployment. |
+| Reverse Proxy | Nginx/HAProxy terminates HTTPS. |
+| Load Balancer | Directs traffic to multiple application instances. |
+| Logging | Centralized logging (ELK, CloudWatch, DataDog). |
+| Monitoring | Health checks at `/actuator/health`. |
+| Database | Managed PostgreSQL service. |
 
-**Exposed endpoints:** `health` only (restrictive by default)
+---
 
-**Dev (`application.properties`):**
+## 10. Actuator Configuration
+
+Spring Boot Actuator health endpoint is configured in:
+
+- `application.properties`
+- `application-prod.properties`
+
+### Exposed Endpoints
+
+Only the `health` endpoint is exposed.
+
 ```properties
 management.endpoints.web.exposure.include=health
 management.endpoint.health.show-details=when-authorized
 ```
 
-**Prod (`application-prod.properties`):**
-```properties
-management.endpoints.web.exposure.include=health
-management.endpoint.health.show-details=when-authorized
-```
+### Health Check Endpoint
 
-**Health Check Endpoint:**
 ```bash
 curl http://localhost:8080/actuator/health
-# Response: {"status":"UP","components":{...}}
 ```
 
-**Used by:**
-- Docker health checks (see Dockerfile `HEALTHCHECK`)
-- Kubernetes liveness/readiness probes
-- Load balancer health checks
-- Monitoring systems (Datadog, New Relic, etc.)
+**Example Response:**
+
+```json
+{
+  "status": "UP",
+  "components": {
+    "...": "..."
+  }
+}
+```
