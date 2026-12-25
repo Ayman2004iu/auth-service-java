@@ -97,13 +97,11 @@ java -jar target/auth-platform-0.0.1-SNAPSHOT.jar
 
 No `application-test.properties` file exists in `src/main/resources`.
 
-Check `src/test/resources` for any test-specific overrides.
+The `src/test/resources/application.properties` file already defines a test JWT secret, so no `JWT_SECRET` environment variable needs to be exported when running tests.
 
 ### Run Tests
 
 ```bash
-export JWT_SECRET="test-secret-minimum-32-characters-1234"
-
 mvn test
 ```
 
@@ -154,6 +152,9 @@ spring.flyway.locations=classpath:db/migration
 # JWT
 app.jwt.secret=${JWT_SECRET}
 app.jwt.expiration-ms=900000
+
+# Refresh token
+app.refresh-token.ttl-ms=604800000
 
 # Actuator - Health check endpoint
 management.endpoints.web.exposure.include=health
@@ -209,7 +210,7 @@ These three settings are configurable through environment variables. Defaults ap
 | `app.jwt.expiration-ms` | `3600000` (900000 in prod) | long | Access token TTL in milliseconds. |
 | `app.refresh-token.ttl-ms` | `604800000` | long | Refresh token TTL in milliseconds (7 days). Defined in `application.properties`. |
 | `app.refresh-token.reuse-grace-ms` | `10000` | long | Grace window for rotated refresh token replays. |
-| `app.refresh-token.purge-interval-ms` | `3600000` | long | Delay between runs of the job that deletes refresh tokens expired for longer than one `app.refresh-token.ttl-ms`, in milliseconds. First run is 60 seconds after startup. |
+| `app.refresh-token.purge-interval-ms` | `3600000` | long | Delay between runs of the job that deletes refresh tokens expired for longer than one `app.refresh-token.ttl-ms`, in milliseconds. Must be greater than 0. First run is 60 seconds after startup. |
 | `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | string | Comma-separated allowed CORS origins. |
 | `app.ratelimit.login.capacity` | `10` | int | Login rate-limit bucket capacity. |
 | `app.ratelimit.login.refill-period-seconds` | `600` | int | Login rate-limit refill window in seconds. |
@@ -270,7 +271,7 @@ Export the secret and start the application:
 ```bash
 export JWT_SECRET=$(vault kv get -field=JWT_SECRET secret/auth-platform/prod)
 
-java -jar auth-platform.jar
+java -jar auth-platform.jar --spring.profiles.active=prod
 ```
 
 ---
@@ -292,7 +293,7 @@ spring.flyway.locations=classpath:db/migration
 spring.jpa.hibernate.ddl-auto=validate
 ```
 
-**Important:** Run database migrations before deploying new application code.
+**Important:** Flyway migrations run automatically when the application starts with the `prod` profile active. There is no need to run database migrations manually before deploying new application code.
 
 ---
 
@@ -331,13 +332,12 @@ management.endpoint.health.show-details=when-authorized
 curl http://localhost:8080/actuator/health
 ```
 
-**Example Response:**
+**Example Response (anonymous caller):**
 
 ```json
 {
-  "status": "UP",
-  "components": {
-    "...": "..."
-  }
+  "status": "UP"
 }
 ```
+
+Health details and component information are only shown to authorized callers because `management.endpoint.health.show-details` is set to `when-authorized`.
